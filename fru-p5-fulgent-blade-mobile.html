@@ -40,6 +40,7 @@
       <option value="D1">D1</option><option value="D2">D2</option><option value="D3">D3</option><option value="D4">D4</option>
       <option value="none">観戦</option>
     </select>
+    <select id="zoom"><option value="1">全体</option><option value="1.5">拡大1.5×</option><option value="2" selected>拡大2×</option><option value="2.5">拡大2.5×</option></select>
     <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
     <label class="chk"><input type="checkbox" id="tele" checked>予兆</label>
     <label class="chk"><input type="checkbox" id="hint">ヒント</label>
@@ -264,7 +265,7 @@ function showResult(ok, reasons){
 function showIntro(){
   const ov = $('overlay');
   ov.innerHTML = `<div class="card"><h2>光塵の剣 練習（スマホ版）</h2>
-    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。指を置いたまま動かすと、その位置を追いかけます。<br>
+    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。上の「拡大」で、自分を中心に拡大して表示できます。指を置いたまま動かすと、その位置を追いかけます。<br>
     6本の直線エクサ（光と闇）が3組で順に進みます。範囲が通り過ぎた所（交点）へ駆け込んで避け、最後のアク・モーンはボスを見て左にMT組、右にST組で頭割り。
     <button class="primary" id="go">スタート</button></div>`;
   ov.hidden = false;
@@ -312,9 +313,15 @@ function resize(){
   cv.width = cv.height = Math.round(view*dpr);
 }
 window.addEventListener('resize', resize);
-function sc(){ return cv.width/(2*R + 2); }
-function toS(p){ const s = sc(); return {x: cv.width/2 + p.x*s, y: cv.height/2 + p.y*s}; }
-function fromS(x, y){ const s = sc(); return {x:(x - cv.width/2)/s, y:(y - cv.height/2)/s}; }
+// 拡大：自分を画面の中心にして拡大（観戦や等倍ではフィールド全体）
+function zoomLv(){ return +($('zoom') && $('zoom').value) || 1; }
+function camC(){
+  const me = S && S.players.find(p => p.user);
+  return me && zoomLv() > 1 ? me.pos : {x:0, y:0};
+}
+function sc(){ return cv.width/(2*R + 2)*zoomLv(); }
+function toS(p){ const s = sc(), c = camC(); return {x: cv.width/2 + (p.x - c.x)*s, y: cv.height/2 + (p.y - c.y)*s}; }
+function fromS(x, y){ const s = sc(), c = camC(); return {x: c.x + (x - cv.width/2)/s, y: c.y + (y - cv.height/2)/s}; }
 function circle(p, r, fill, stroke, lw, dash){
   const q = toS(p), s = sc();
   ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
@@ -333,6 +340,7 @@ function poly(pts, fill, stroke, lw){
 }
 function clipArena(fn){ const c = toS({x:0,y:0}); ctx.save(); ctx.beginPath(); ctx.arc(c.x, c.y, R*sc(), 0, Math.PI*2); ctx.clip(); fn(); ctx.restore(); }
 function text(p, str, color, size){
+  size = Math.min(size, cv.width*0.05);
   const q = toS(p); ctx.fillStyle = color; ctx.font = `700 ${Math.round(size)}px "Hiragino Sans","Noto Sans JP",sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(str, q.x, q.y);
 }
