@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>絶エデン 練習シミュレーター 一覧</title>
+<style>
+  :root{--bg:#0b0d14;--card:#151a26;--line:#2a3142;--text:#e8ebf2;--muted:#9aa3b8;--accent:#8a6bff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.6}
+  main{max-width:880px;margin:0 auto;padding:32px 20px 48px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 28px}
+  h2{font-size:15px;color:var(--muted);margin:28px 0 10px;letter-spacing:.05em;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+  .card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .card .name{font-size:17px;font-weight:700;margin-bottom:4px}
+  .card .desc{font-size:12.5px;color:var(--muted)}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:2px;background:#2b2347;color:#c9b8ff}
+  .note{margin-top:28px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>絶エデン 練習シミュレーター</h1>
+  <p class="sub">FF14 絶もうひとつの未来（絶エデン）のギミック練習用。処理法は日本PF主流（ぬけまる式など）。</p>
+
+  <h2>P3 闇の巫女</h2>
+  <div class="grid">
+    <a class="card" href="fru-p3-ultimate-relativity.html">
+      <div class="name">時間圧縮・絶</div>
+      <div class="desc">砂時計のビーム誘導・デバフ処理。担当を選んで練習、マクロ・デバフ表示つき。</div>
+    </a>
+    <a class="card" href="fru-p3-apocalypse.html">
+      <div class="name">アポカリプス</div>
+      <div class="desc">ウォタガ → テイカー → 光の回転を読んで散開 → エラプ → ダーケストダンス → ノックバック。</div>
+    </a>
+  </div>
+
+  <h2>P4 光と闇の竜詩</h2>
+  <div class="grid">
+    <a class="card" href="fru-p4-darklit-dragonsong.html">
+      <div class="name">光と闇の竜詩</div>
+      <div class="desc">あやとり・塔・頭割り → 宵闇の舞踏技 → アク・モーン（4:4 / 1:7）→ モーン・アファー。</div>
+    </a>
+    <a class="card" href="fru-p4-crystallize-time.html">
+      <div class="name">時間結晶</div>
+      <div class="desc">赤ブリ・赤エアロ・青デバフの処理、竜の頭、波、リターン（Y字）まで。</div>
+    </a>
+  </div>
+
+  <h2>P5 パンドラ・ミトロン</h2>
+  <div class="grid">
+    <a class="card" href="fru-p5-pandora.html">
+      <div class="name">P5 通し</div>
+      <div class="desc">光塵の剣＋アク・モーン → パラダイスリゲインド → 星霊の剣 → パンドラの櫃 → 2周目。途中から開始も可。</div>
+    </a>
+    <a class="card" href="fru-p5-fulgent-blade-mobile.html">
+      <div class="name">光塵の剣（スマホ版）<span class="badge">新</span></div>
+      <div class="desc">光塵の剣＋アク・モーンだけ。タップした位置へ移動するので、スマホで練習できます。</div>
+    </a>
+  </div>
+</main>
+</body>
+</html>

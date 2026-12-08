@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>絶エデン P5 光塵の剣（スマホ版）</title>
+<style>
+  :root{--bg:#0b0d14;--card:#151a26;--line:#2a3142;--text:#e8ebf2;--muted:#9aa3b8;--accent:#8a6bff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overscroll-behavior:none}
+  body{display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom)}
+  header{width:100%;max-width:640px;padding:6px 2px 4px}
+  h1{font-size:15px;margin:0 0 6px}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+  select,button{font:inherit;font-size:14px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+  button.primary{background:var(--accent);border-color:var(--accent);font-weight:700}
+  label.chk{display:flex;align-items:center;gap:3px;font-size:13px;color:var(--muted)}
+  label.chk input{width:18px;height:18px}
+  #wrap{position:relative;touch-action:none}
+  canvas{display:block;touch-action:none;border-radius:10px}
+  #cast{width:100%;max-width:640px;margin-top:6px;font-size:12.5px}
+  .castbar{height:8px;background:#222838;border-radius:4px;overflow:hidden;margin-top:3px}
+  #castFill{height:100%;width:0;background:linear-gradient(90deg,#b58cff,#ff8ad0)}
+  #msg{width:100%;max-width:640px;font-size:13px;margin-top:6px;min-height:2.6em;line-height:1.4}
+  #hintTxt{width:100%;max-width:640px;font-size:12.5px;color:#ffd98a;line-height:1.45}
+  #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,6,10,.72);border-radius:10px}
+  #overlay[hidden]{display:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-width:88%;font-size:13.5px;line-height:1.55}
+  .card h2{margin:0 0 8px;font-size:18px}
+  .card ul{margin:6px 0 0;padding-left:18px}
+  .card button{margin-top:12px;width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>P5 光塵の剣＋アク・モーン（タップで移動）</h1>
+  <div class="bar">
+    <select id="role">
+      <option value="MT">MT</option><option value="ST">ST</option><option value="H1">H1</option><option value="H2">H2</option>
+      <option value="D1">D1</option><option value="D2">D2</option><option value="D3">D3</option><option value="D4">D4</option>
+      <option value="none">観戦</option>
+    </select>
+    <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
+    <label class="chk"><input type="checkbox" id="tele" checked>予兆</label>
+    <label class="chk"><input type="checkbox" id="hint">ヒント</label>
+    <button class="primary" id="start">スタート</button>
+    <button id="pause">停止</button>
+  </div>
+</header>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="overlay"></div>
+</div>
+<div id="cast"><span id="castName">—</span> <span id="timer" style="color:var(--muted);float:right"></span><div class="castbar"><div id="castFill"></div></div></div>
+<div id="msg"></div>
+<div id="hintTxt"></div>
+<script>
+(() => {
+const R = 20, SPD = 6.5;
+const ORDER = ['MT','ST','H1','H2','D1','D2','D3','D4'];
+const KIND = {MT:'T',ST:'T',H1:'H',H2:'H',D1:'D',D2:'D',D3:'D',D4:'D'};
+const COL = {T:'#4a8cff',H:'#3ecf6e',D:'#ff5a5a'};
+const LP = {MT:'L',H1:'L',D1:'L',D3:'L', ST:'R',H2:'R',D2:'R',D4:'R'};   // MT組（左）・ST組（右）
+const BOSS_R = 5.5;                                                      // ターゲットサークル
+// ---------- タイムライン（cactbot基準。光塵の剣の詠唱開始＝0秒） ----------
+const FB_T = [0, 113.0, 203.5];          // 光塵の剣 詠唱開始
+const PR_T = [41.2, 158.2];              // パラダイスリゲインド 詠唱完了（1つ目の塔）
+const PS_T = [72.6, 184.4];              // 星霊の剣 1回目
+const BOX_T = 106.9, END_T = 241;
+// 光塵の剣：6本の直線エクサフレア（中心Oから距離10の8角形の6辺、Oは場の中心から6.4ずれる）
+const EXA_R = 10, EXA_W = 5, EXA_N = 8, EXA_OFF = 6.4, EXA_I = 1.8;
+const FB_RAID = 6.0, FB_W0 = 17.2, FB_AKH = 33.0;
+const AKH_R = 4;
+// パラダイスリゲインド
+const TW_D = 7.5, TW_R = 3, TETHER_R = 4;
+// 星霊の剣
+const PS_HW = 2.5, PS_GAP = 4.6, PS_RES = 16;
+const START_OPT = {all:-3, pr1:37.8, ps1:66, fb2:110, pr2:150, ps2:178, fb3:200};
+const START_NAME = {all:'最初', pr1:'1周目 パラダイスリゲインド', ps1:'1周目 星霊の剣', fb2:'2周目 光塵の剣', pr2:'2周目 パラダイスリゲインド', ps2:'2周目 星霊の剣', fb3:'3回目 光塵の剣'};
+
+const $ = id => document.getElementById(id);
+const vec = d => { const r = d*Math.PI/180; return {x:Math.sin(r), y:-Math.cos(r)}; };
+const add = (a,b) => ({x:a.x+b.x, y:a.y+b.y});
+const sub = (a,b) => ({x:a.x-b.x, y:a.y-b.y});
+const mul = (a,s) => ({x:a.x*s, y:a.y*s});
+const dot = (a,b) => a.x*b.x + a.y*b.y;
+const len = a => Math.hypot(a.x,a.y);
+const dist = (a,b) => len(sub(a,b));
+const norm = a => { const l = len(a); return l < 1e-6 ? {x:0,y:0} : mul(a,1/l); };
+const mod = (a,m) => ((a%m)+m)%m;
+const angOf = p => mod(Math.atan2(p.x, -p.y)*180/Math.PI, 360);
+const P = (a, r) => mul(vec(a), r);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const shuffle = arr => { for (let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
+const EL = {light:'光', dark:'闇'};
+
+let S = null;
+const keys = {};
+function jitter(p, r){ return mul(vec(ORDER.indexOf(p.id)*45+22.5), r); }
+const GRID = [];
+for (let x=-19; x<=19; x+=1) for (let y=-19; y<=19; y+=1) if (Math.hypot(x,y) <= 18.6) GRID.push({x,y});
+
+// ---------- セットアップ ----------
+function makeFB(tb){
+  // 基準形：1組目＝法線0°・315°、2組目＝270°・225°、3組目＝180°・135°、Oは270°方向へ6.4
+  const rho = pick([0,45,90,135,180,225,270,315]), m = pick([1,-1]);
+  const tr = a => mod(rho + m*a, 360);
+  const lines = [];
+  [[0,315],[270,225],[180,135]].forEach((pr, j) => {
+    const els = shuffle(['light','dark']);
+    pr.forEach((a, i) => lines.push({n: tr(a), el: els[i], pair: j}));
+  });
+  const oDir = tr(270), O = P(oDir, EXA_OFF);
+  const W0 = tb + FB_W0, waves = [];
+  lines.forEach((l, li) => { for (let k=0;k<EXA_N;k++) waves.push({t: W0 + (2*l.pair + k)*EXA_I, li, k}); });
+  waves.sort((a,b) => a.t - b.t);
+  return {tb, lines, oDir, O, W0, waves, akhCast: W0 + 8*EXA_I, akh: tb + FB_AKH, end: W0 + (4 + EXA_N - 1)*EXA_I + 0.6, wait: P(oDir, 9.5), lockF: null};
+}
+const byId = id => S.players.find(p => p.id === id);
+function fail(reasons, deadIds){
+  if (!reasons.length) return false;
+  S.over = true; S.running = false;
+  (deadIds || []).forEach(id => { const p = byId(id); if (p) p.dead = true; });
+  reasons.forEach(r => log('✖ ' + r));
+  showResult(false, reasons);
+  return true;
+}
+function bandHit(fb, w, pos, margin){
+  const l = fb.lines[w.li], s = dot(sub(pos, fb.O), vec(l.n)), m = margin || 0;
+  return s >= EXA_R - EXA_W*(w.k+1) - m && s <= EXA_R - EXA_W*w.k + m;
+}
+function exaHit(fb, w){
+  S.fx.push({type:'band', fb, w, until:S.t + 0.6});
+  const hit = S.players.filter(p => bandHit(fb, w, p.pos));
+  fail(hit.map(p => `${p.id}が${EL[fb.lines[w.li].el]}の直線エクサに当たった`), hit.map(p => p.id));
+}
+function akhMorn(fb){
+  if (fb.lockF === null) fb.lockF = angOf(byId('MT').pos);
+  const f = fb.lockF;
+  const side = p => mod(angOf(p.pos) - f, 360) < 180 ? 'R' : 'L';     // ボスから見て右／左
+  const tg = {};
+  ['R','L'].forEach(sd => { const c = S.players.filter(p => side(p) === sd); tg[sd] = c.length ? pick(c) : pick(S.players); });
+  const reasons = [], bad = new Set(), got = {};
+  ['R','L'].forEach(sd => { got[sd] = S.players.filter(p => dist(p.pos, tg[sd].pos) <= AKH_R); S.fx.push({type:'akh', pos:{...tg[sd].pos}, r:AKH_R, until:S.t + 0.8}); });
+  // MT組は「ボスを見て左」＝ボスから見て右
+  const want = {R: ORDER.filter(id => LP[id] === 'L'), L: ORDER.filter(id => LP[id] === 'R')};
+  S.players.forEach(p => {
+    const inR = got.R.includes(p), inL = got.L.includes(p);
+    if (inR && inL){ reasons.push(`${p.id}が両方のアク・モーンに入った`); bad.add(p.id); }
+    else if (!inR && !inL){ reasons.push(`${p.id}がアク・モーンの頭割りに入っていない`); bad.add(p.id); }
+    else if ((inR && !want.R.includes(p.id)) || (inL && !want.L.includes(p.id))){ reasons.push(`${p.id}が${LP[p.id] === 'L' ? 'MT組' : 'ST組'}ではない側の頭割りに入った`); bad.add(p.id); }
+  });
+  log(`アク・モーン：${tg.R.id}（MT組側）・${tg.L.id}（ST組側）に頭割り`);
+  fail(reasons, [...bad]);
+}
+function akhCenters(fb, f){
+  // ボスを見て左（MT組）・右（ST組）の頭割り位置：アク・モーン前後の直線エクサに当たらない所を選ぶ
+  const key = Math.round(f);
+  if (fb.akhC && fb.akhC.key === key) return fb.akhC;
+  const ws = fb.waves.filter(w => w.t >= fb.akh - 1.6 && w.t <= fb.akh + 0.6);
+  let best = null, bs = 1e9;
+  for (let da = 18; da <= 70; da += 4) for (let r = 5.5; r <= 13; r += 0.5){
+    const L = P(f + da, r), Rr = P(f - da, r);
+    let bad = 0;
+    for (const w of ws){ if (bandHit(fb, w, L, 2.2)) bad++; if (bandHit(fb, w, Rr, 2.2)) bad++; }
+    const sc = bad*100 + Math.abs(da - 32) * 0.15 + Math.abs(r - 8.5) * 0.3;
+    if (sc < bs){ bs = sc; best = {L, R:Rr}; }
+  }
+  fb.akhC = {key, L:best.L, R:best.R};
+  return fb.akhC;
+}
+function fbAnchor(p, fb, t){
+  if (t >= fb.akhCast - 3 && t < fb.akh + 0.4){
+    const f = fb.lockF ?? fb.oDir;
+    if (fb.lockF === null && p.id === 'MT') return P(f, 7.5);          // MTはボスの正面でボスの向きを固定させる
+    const c = akhCenters(fb, f);
+    return add(LP[p.id] === 'L' ? c.L : c.R, jitter(p, 0.9));
+  }
+  return add(fb.wait, jitter(p, 1.6));
+}
+function fbTarget(p, fb, t){
+  const anchor = fbAnchor(p, fb, t);
+  if (t < fb.W0 - 3.5) return anchor;
+  if (p.plan && p.plan.fb === fb && t - p.plan.at < 0.2) return p.plan.pos;
+  const H = 3.6, up = fb.waves.filter(w => w.t > t && w.t <= t + H);
+  let best = null, bestScore = 1e9;
+  const cands = GRID.concat([anchor, p.pos]);
+  for (const q of cands){
+    const d = dist(p.pos, q), ta = t + d/SPD + 0.08;
+    let ok = true, margin = 9;
+    for (const w of up){
+      if (w.t <= ta){
+        const tt = Math.max(0, (w.t - t)*SPD/Math.max(d, 1e-6)), pos = d < 1e-6 ? q : add(p.pos, mul(sub(q, p.pos), Math.min(1, tt)));
+        if (bandHit(fb, w, pos, 0.45)){ ok = false; break; }
+      } else {
+        if (bandHit(fb, w, q, 0.6)){ ok = false; break; }
+      }
+    }
+    if (!ok) continue;
+    const sc = dist(q, anchor) + 0.3*d;
+    if (sc < bestScore){ bestScore = sc; best = q; }
+  }
+  if (!best) best = p.plan ? p.plan.pos : anchor;
+  else if (!(t >= fb.akhCast - 3 && t < fb.akh + 0.4)) {
+    // 全員が同じ点に重ならないよう、安全なら少しずらす
+    const jq = add(best, jitter(p, 0.8)), d = dist(p.pos, jq), ta = t + d/SPD + 0.08;
+    if (len(jq) < 18.8 && !up.some(w => w.t > ta && bandHit(fb, w, jq, 0.6)) && !up.some(w => w.t <= ta && bandHit(fb, w, add(p.pos, mul(sub(jq, p.pos), Math.min(1, (w.t - t)*SPD/Math.max(d,1e-6)))), 0.45))) best = jq;
+  }
+  p.plan = {fb, at:t, pos:best};
+  return best;
+}
+function moveBot(p, tgt, dt){
+  const d = sub(tgt, p.pos), l = len(d), sp = SPD*dt;
+  p.pos = l <= sp ? {...tgt} : add(p.pos, mul(d, sp/l));
+}
+const ELC = {light:'255,226,120', dark:'176,110,255'};
+function bandPoly(fb, li, k){
+  // 帯（法線方向にs∈[lo,hi]、線方向に±40）
+  const l = fb.lines[li], n = vec(l.n), tg = vec(l.n + 90);
+  const lo = EXA_R - EXA_W*(k+1), hi = EXA_R - EXA_W*k;
+  const c = a => add(fb.O, mul(n, a));
+  return [add(c(lo), mul(tg, 40)), add(c(hi), mul(tg, 40)), add(c(hi), mul(tg, -40)), add(c(lo), mul(tg, -40))];
+}
+function drawFB(fb, t){
+  if (t < fb.tb + FB_RAID || t > fb.end) return;
+  clipArena(() => {
+    // 6本の線
+    fb.lines.forEach((l, li) => {
+      const n = vec(l.n), tg = vec(l.n + 90), c = add(fb.O, mul(n, EXA_R));
+      const doneK = fb.waves.filter(w => w.li === li && w.t <= t).length;
+      if (doneK >= EXA_N) return;
+      line(add(c, mul(tg, 40)), add(c, mul(tg, -40)), `rgba(${ELC[l.el]},${doneK ? 0.25 : 0.85})`, doneK ? 1.5 : 3);
+    });
+    // 最初の予兆（矢印つき）：各組の1発目の2.5秒前から
+    fb.lines.forEach((l, li) => {
+      const st = fb.W0 + 2*l.pair*EXA_I;
+      if (t >= st - 2.5 && t < st){
+        const k = (t - (st - 2.5))/2.5;
+        poly(bandPoly(fb, li, 0), `rgba(${ELC[l.el]},${0.10 + 0.18*k})`, `rgba(${ELC[l.el]},.6)`, 1.5);
+        const n = vec(l.n), tg = vec(l.n + 90);
+        for (let j=-4;j<=4;j++){
+          const base = add(fb.O, add(mul(n, EXA_R - 1.2), mul(tg, j*4.5))), tip = add(base, mul(n, -2.6));
+          line(base, tip, `rgba(255,255,255,${0.5 + 0.3*k})`, 2.5);
+          line(tip, add(tip, add(mul(n, 0.9), mul(tg, 0.8))), `rgba(255,255,255,${0.5 + 0.3*k})`, 2.5);
+          line(tip, add(tip, add(mul(n, 0.9), mul(tg, -0.8))), `rgba(255,255,255,${0.5 + 0.3*k})`, 2.5);
+        }
+      }
+    });
+    // 予兆表示ONのとき：次の帯を薄く
+    if ($('tele').checked) fb.waves.forEach(w => { if (w.k > 0 && w.t > t && w.t - t < 0.9) poly(bandPoly(fb, w.li, w.k), `rgba(${ELC[fb.lines[w.li].el]},${0.16*(1 - (w.t - t)/0.9)})`, null); });
+  });
+}
+
+// ---------- スマホ版：光塵の剣＋アク・モーンだけ ----------
+const START_T = FB_RAID - 2.5;
+let cam = 0, view = 300, dpr = 1;
+function log(msg){ $('msg').innerHTML = `<b>${Math.max(0,S.t).toFixed(1)}s</b> ${msg}`; }
+function showResult(ok, reasons){
+  const ov = $('overlay');
+  ov.innerHTML = `<div class="card"><h2>${ok ? '✔ クリア！' : '✖ 失敗'}</h2>${reasons.length ? '<ul>' + reasons.map(r => `<li>${r}</li>`).join('') + '</ul>' : 'アク・モーンまで突破しました。'}<button class="primary" id="again">もう一度</button></div>`;
+  ov.hidden = false;
+  $('again').onclick = start;
+}
+function showIntro(){
+  const ov = $('overlay');
+  ov.innerHTML = `<div class="card"><h2>光塵の剣 練習（スマホ版）</h2>
+    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。指を置いたまま動かすと、その位置を追いかけます。<br>
+    6本の直線エクサ（光と闇）が3組で順に進みます。範囲が通り過ぎた所（交点）へ駆け込んで避け、最後のアク・モーンはボスを見て左にMT組、右にST組で頭割り。
+    <button class="primary" id="go">スタート</button></div>`;
+  ov.hidden = false;
+  $('go').onclick = start;
+}
+function setup(){
+  const role = $('role').value;
+  const fb = makeFB(0);
+  const players = ORDER.map(id => ({id, kind:KIND[id], user:id === role, pos:P(ORDER.indexOf(id)*45, 7), dead:false, plan:null, dest:null}));
+  S = {t:START_T, players, fx:[], running:true, paused:false, over:false, evi:0, fb, face:0};
+  const ev = [];
+  ev.push({t:FB_RAID, f:() => log('光塵の剣：6本の直線エクサが出現。広い所で待機して予兆を見る')});
+  fb.waves.forEach(w => ev.push({t:w.t, f:() => exaHit(fb, w)}));
+  ev.push({t:fb.akhCast, f:() => { fb.lockF = angOf(byId('MT').pos); log('アク・モーン詠唱：ボスの向きが固定 → MT組（左）・ST組（右）'); }});
+  ev.push({t:fb.akh, f:() => akhMorn(fb)});
+  ev.push({t:fb.end, f:() => { S.over = true; S.running = false; log('突破！'); showResult(true, []); }});
+  S.events = ev.sort((a,b) => a.t - b.t);
+  const me = players.find(p => p.user);
+  if (me) me.dest = {...me.pos};
+  $('msg').textContent = '';
+}
+function start(){ setup(); $('overlay').hidden = true; $('pause').textContent = '停止'; }
+function step(dt){
+  S.t += dt;
+  const fb = S.fb;
+  S.players.forEach(p => {
+    if (p.user){ if (p.dest) moveBot(p, p.dest, dt); }
+    else moveBot(p, fbTarget(p, fb, S.t), dt);
+    if (len(p.pos) > R - 0.6) p.pos = mul(norm(p.pos), R - 0.6);
+  });
+  if (fb.lockF !== null && S.t >= fb.akhCast && S.t < fb.akh + 0.6) S.face = fb.lockF;
+  else { const mt = byId('MT'); if (len(mt.pos) > 0.5) S.face = angOf(mt.pos); }
+  while (S.evi < S.events.length && S.events[S.evi].t <= S.t){ S.events[S.evi++].f(); if (S.over) return; }
+  S.fx = S.fx.filter(f => f.until > S.t);
+}
+
+// ---------- 描画 ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+function resize(){
+  dpr = window.devicePixelRatio || 1;
+  const head = document.querySelector('header').offsetHeight + 120;
+  view = Math.max(240, Math.min(window.innerWidth - 12, window.innerHeight - head, 640));
+  cv.style.width = cv.style.height = view + 'px';
+  $('wrap').style.width = view + 'px';
+  cv.width = cv.height = Math.round(view*dpr);
+}
+window.addEventListener('resize', resize);
+function sc(){ return cv.width/(2*R + 2); }
+function toS(p){ const s = sc(); return {x: cv.width/2 + p.x*s, y: cv.height/2 + p.y*s}; }
+function fromS(x, y){ const s = sc(); return {x:(x - cv.width/2)/s, y:(y - cv.height/2)/s}; }
+function circle(p, r, fill, stroke, lw, dash){
+  const q = toS(p), s = sc();
+  ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.setLineDash((dash || []).map(v => v*dpr)); ctx.strokeStyle = stroke; ctx.lineWidth = (lw || 2)*dpr; ctx.stroke(); ctx.setLineDash([]); }
+}
+function line(a, b, color, w, dash){
+  const p = toS(a), q = toS(b);
+  ctx.setLineDash((dash || []).map(v => v*dpr)); ctx.strokeStyle = color; ctx.lineWidth = (w || 2)*dpr;
+  ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]);
+}
+function poly(pts, fill, stroke, lw){
+  ctx.beginPath(); pts.forEach((p,i) => { const q = toS(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath();
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = (lw || 2)*dpr; ctx.stroke(); }
+}
+function clipArena(fn){ const c = toS({x:0,y:0}); ctx.save(); ctx.beginPath(); ctx.arc(c.x, c.y, R*sc(), 0, Math.PI*2); ctx.clip(); fn(); ctx.restore(); }
+function text(p, str, color, size){
+  const q = toS(p); ctx.fillStyle = color; ctx.font = `700 ${Math.round(size)}px "Hiragino Sans","Noto Sans JP",sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(str, q.x, q.y);
+}
+function draw(){
+  const s = sc();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle = '#0b0d14'; ctx.fillRect(0,0,cv.width,cv.height);
+  const c = toS({x:0,y:0});
+  const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R*s);
+  g.addColorStop(0, '#5a3a2a'); g.addColorStop(.6, '#3d2a22'); g.addColorStop(.93, '#2a1d19'); g.addColorStop(1, '#6b5040');
+  ctx.beginPath(); ctx.arc(c.x, c.y, R*s, 0, Math.PI*2); ctx.fillStyle = g; ctx.fill();
+  clipArena(() => { for (let k=-20;k<=20;k+=2.5){ line({x:k,y:-20},{x:k,y:20},'rgba(255,220,180,.06)',1); line({x:-20,y:k},{x:20,y:k},'rgba(255,220,180,.06)',1); } });
+  circle({x:0,y:0}, R, null, '#c9a070', 3);
+  [['A',0,'255,70,70',0],['1',45,'255,70,70',1],['B',90,'255,210,60',0],['2',135,'255,210,60',1],
+   ['C',180,'80,170,255',0],['3',225,'80,170,255',1],['D',270,'190,110,255',0],['4',315,'190,110,255',1]].forEach(([l,a,col,sq]) => {
+    const q = toS(P(a, 10)), h = s*0.95;
+    ctx.fillStyle = `rgba(${col},.22)`; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 2*dpr;
+    ctx.beginPath(); if (sq) ctx.rect(q.x-h, q.y-h, h*2, h*2); else ctx.arc(q.x, q.y, h, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    text(P(a, 10), l, '#fff', s*1.1);
+  });
+  if (!S) return;
+  const t = S.t, fb = S.fb;
+  drawFB(fb, t);
+  S.fx.forEach(f => {
+    const k = Math.max(0, (f.until - t)/0.7);
+    if (f.type === 'band'){ const el = f.fb.lines[f.w.li].el; clipArena(() => poly(bandPoly(f.fb, f.w.li, f.w.k), `rgba(${ELC[el]},${0.55*k})`, `rgba(255,255,255,${0.5*k})`, 1.5)); return; }
+    circle(f.pos, f.r, `rgba(255,140,200,${0.3*k})`, `rgba(255,140,200,${0.9*k})`, 2);
+  });
+  if (t >= fb.akhCast && t < fb.akh && fb.lockF !== null && $('tele').checked){
+    text(P(fb.lockF + 90, 3.2), 'MT組', '#cfe2ff', s*0.65); text(P(fb.lockF - 90, 3.2), 'ST組', '#ffd0d0', s*0.65);
+  }
+  // ボス
+  { const f = S.face, gap = 34, a0 = (f + 180 + gap/2 - 90)*Math.PI/180, a1 = (f + 180 - gap/2 - 90 + 360)*Math.PI/180;
+    ctx.strokeStyle = 'rgba(230,40,40,.9)'; ctx.lineWidth = s*0.35; ctx.beginPath(); ctx.arc(c.x, c.y, BOSS_R*s, a0, a1); ctx.stroke();
+    poly([P(f, BOSS_R + 1.1), P(f - 7, BOSS_R + 0.1), P(f + 7, BOSS_R + 0.1)], 'rgba(230,40,40,.95)');
+    circle({x:0,y:0}, 1.5, '#4a2c3f', '#ff9ad0', 2.5); text({x:0,y:0}, 'ボス', '#ffe0f0', s*0.55);
+  }
+  const me = S.players.find(p => p.user);
+  if (me && me.dest && S.running){ circle(me.dest, 0.7, null, 'rgba(255,255,255,.75)', 2, [3,3]); line(me.pos, me.dest, 'rgba(255,255,255,.35)', 1.5, [3,5]); }
+  if (me && $('hint').checked && S.running){
+    const save = me.plan, tg = fbTarget(me, fb, t); me.plan = save;
+    circle(tg, 0.9, null, '#ffcf5a', 2, [4,4]);
+  }
+  [...S.players].sort((a,b) => (a.user?1:0) - (b.user?1:0)).forEach(p => {
+    circle(p.pos, 0.95, p.dead ? '#555' : COL[p.kind], p.user ? '#fff' : 'rgba(0,0,0,.6)', p.user ? 3 : 2);
+    text(p.pos, p.id, '#fff', s*0.62);
+    if (p.dead) text(p.pos, '✖', '#ff4040', s*1.5);
+  });
+}
+function updateUI(){
+  if (!S) return;
+  const fb = S.fb, t = S.t;
+  const casts = [{s:START_T, e:FB_RAID, n:'光塵の剣'}, {s:fb.akhCast, e:fb.akh, n:'アク・モーン'}];
+  const cst = casts.find(c => t >= c.s && t < c.e);
+  $('castName').textContent = cst ? cst.n : '—';
+  $('castFill').style.width = cst ? `${(t - cst.s)/(cst.e - cst.s)*100}%` : '0';
+  $('timer').textContent = `${Math.max(0,t).toFixed(1)}秒`;
+  const me = S.players.find(p => p.user);
+  $('hintTxt').textContent = !me ? '' : (t < fb.akhCast - 3 ? '予兆（矢印）を見て、範囲が通り過ぎた所へ駆け込む' : `アク・モーン：${LP[me.id] === 'L' ? 'MT組（ボスを見て左）' : 'ST組（ボスを見て右）'}で頭割り`);
+}
+
+// ---------- 入力：タップ／ドラッグで目的地 ----------
+let touching = false;
+function setDest(ev){
+  if (!S || !S.running) return;
+  const me = S.players.find(p => p.user); if (!me) return;
+  const r = cv.getBoundingClientRect();
+  let q = fromS((ev.clientX - r.left)*dpr, (ev.clientY - r.top)*dpr);
+  if (len(q) > R - 0.6) q = mul(norm(q), R - 0.6);
+  me.dest = q;
+}
+cv.addEventListener('pointerdown', e => { e.preventDefault(); touching = true; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); setDest(e); });
+cv.addEventListener('pointermove', e => { if (touching){ e.preventDefault(); setDest(e); } });
+['pointerup','pointercancel'].forEach(n => cv.addEventListener(n, () => touching = false));
+$('start').onclick = start;
+$('pause').onclick = () => { if (!S || S.over) return; S.paused = !S.paused; $('pause').textContent = S.paused ? '再開' : '停止'; };
+// 設定の保存
+{
+  const KEY = 'fru-sim:' + document.title + ':';
+  document.querySelectorAll('select[id], input[type=checkbox][id]').forEach(el => {
+    try { const v = localStorage.getItem(KEY + el.id); if (v !== null){ if (el.type === 'checkbox') el.checked = v === '1'; else if ([...el.options].some(o => o.value === v)) el.value = v; } } catch (e) {}
+    el.addEventListener('change', () => { try { localStorage.setItem(KEY + el.id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value); } catch (e) {} });
+  });
+}
+window.__p5m = { setup, step, fbTarget, get S(){ return S; } };
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  if (S && S.running && !S.paused){
+    const sp = +$('speed').value || 1, n = 3;
+    for (let i=0;i<n;i++){ step(dt*sp/n); if (S.over) break; }
+  }
+  draw(); updateUI();
+  requestAnimationFrame(loop);
+}
+resize(); showIntro(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

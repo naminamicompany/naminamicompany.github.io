@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>絶エデン P5 パンドラ・ミトロン 練習シミュレーター</title>
+<style>
+  :root{--bg:#0f1117;--panel:#181b24;--line:#2a2f3d;--text:#e6e8ef;--muted:#9aa1b2;--accent:#8f7cff;--water:#4fb4ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:14px}
+  header{padding:12px 16px;border-bottom:1px solid var(--line)}
+  h1{font-size:17px;margin:0}
+  header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+  main{display:flex;gap:16px;padding:12px 16px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  #stageWrap{position:relative;flex:0 0 auto;width:min(calc((100vh - 90px)*0.88), calc(100vw - 32px));min-width:320px;aspect-ratio:1/1;overflow:hidden;border-radius:12px;background:#070a14}
+  #ov{position:absolute;inset:0;pointer-events:none;background:transparent}
+  canvas{width:100%;height:100%;display:block}
+  #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,15,.78);border-radius:12px;padding:20px}
+  #overlay[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;max-width:440px;width:100%}
+  .card h2{margin:0 0 8px;font-size:18px}
+  .card ul{margin:8px 0;padding-left:20px;color:#ffb3b3}
+  .card .info{color:var(--muted);font-size:13px;line-height:1.7}
+  aside{flex:1 1 300px;max-width:380px;display:flex;flex-direction:column;gap:12px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .box h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+  label{color:var(--muted);font-size:13px}
+  select,button{background:#222737;color:var(--text);border:1px solid #384059;border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit}
+  button{cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button:hover{filter:brightness(1.15)}
+  .chk{display:flex;align-items:center;gap:6px;color:var(--text)}
+  #cast{height:34px;position:relative;background:#222737;border-radius:8px;overflow:hidden}
+  #castFill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#6b4cff,#b18cff)}
+  #castName{position:absolute;inset:0;display:flex;align-items:center;padding:0 10px;font-weight:600;font-size:13px}
+  #timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:4px 6px;border-top:1px solid var(--line)}
+  tr.me td{background:rgba(143,124,255,.12)}
+  .tag{display:inline-block;padding:1px 6px;border-radius:6px;font-size:12px}
+  .T{color:#7fb0ff}.H{color:#6fe39a}.D{color:#ff8a8a}
+  .w{color:var(--water);font-variant-numeric:tabular-nums}
+  #log{max-height:160px;overflow:auto;font-size:12px;color:var(--muted);line-height:1.6}
+  #log b{color:var(--text);font-weight:600}
+  details summary{cursor:pointer;color:var(--text);font-weight:600;font-size:13px}
+  details p,details li{color:var(--muted);font-size:12.5px;line-height:1.7}
+  details ul{padding-left:18px;margin:6px 0}
+  kbd{background:#222737;border:1px solid #384059;border-radius:4px;padding:0 4px;font-size:11px}
+  @media(min-width:900px){#stageWrap{width:min(calc((100vh - 90px)*0.88), calc(100vw - 32px - 16px - 340px))}}
+</style>
+</head>
+<body>
+<header>
+  <h1>絶エデン P5「パンドラ・ミトロン」練習シミュレーター</h1>
+  <p>光塵の剣＋アク・モーン → パラダイスリゲインド＋光と闇の片翼 → 星霊の剣 → パンドラの櫃 → 2周目 → 光塵の剣（ぬけまる式）</p>
+</header>
+<main>
+  <div id="stageWrap">
+    <canvas id="cv" width="1200" height="1200"></canvas>
+    <canvas id="ov" width="1200" height="1200"></canvas>
+    <div id="overlay"></div>
+  </div>
+  <aside>
+    <div class="box">
+      <h3>設定</h3>
+      <div class="row"><label>自分のロール</label>
+        <select id="role">
+          <option>MT</option><option>ST</option><option>H1</option><option>H2</option>
+          <option>D1</option><option>D2</option><option selected>D3</option><option>D4</option>
+          <option value="none">観戦（全員ボット）</option>
+        </select>
+        <label>速度</label>
+        <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
+      </div>
+      
+      
+      
+      <div class="row"><label>開始</label>
+        <select id="from">
+          <option value="all">最初から（光塵の剣）</option>
+          <option value="pr1">1周目 パラダイスリゲインド</option>
+          <option value="ps1">1周目 星霊の剣</option>
+          <option value="fb2">2周目 光塵の剣</option>
+          <option value="pr2">2周目 パラダイスリゲインド</option>
+          <option value="ps2">2周目 星霊の剣</option>
+          <option value="fb3">3回目 光塵の剣</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="tele" checked>予兆を表示</label>
+        <label class="chk"><input type="checkbox" id="hint">正解位置ヒント</label>
+      </div>
+      <div class="row">
+        <button class="primary" id="start">スタート</button>
+        <button id="pause">一時停止</button>
+        <button id="viewReset" title="回転と傾きを開始時の状態に戻す">視点リセット</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">パッド：左スティック／十字キーで移動、右スティックで視点（左右＝回転、上下＝傾き）、Aでスタート・もう一度、STARTで一時停止
+        <span id="padState" style="display:block;margin-top:2px">パッド：未接続（ボタンを押すと認識されます）</span>
+        <span id="inState" style="display:block;margin-top:2px">入力中：なし</span><span style="display:block;opacity:.7">キーが残って勝手に動くときは Esc で解除</span>
+        <span id="imeWarn" style="display:none;margin-top:6px;padding:6px 8px;border-radius:8px;background:#5a2330;color:#ffd6dc;font-weight:600">日本語入力がONになっています。キーを離したことがブラウザに届かず走り続ける原因になるので、半角/全角キーで「半角英数」に切り替えてください。</span></div>
+    </div>
+    <div class="box">
+      <h3>キャスト</h3>
+      <div id="cast"><div id="castFill"></div><div id="castName">—</div></div>
+      <div id="timer">経過 0.0 秒</div>
+    </div>
+    <div class="box">
+      <h3>パーティ</h3>
+      <div id="roleHint" style="font-size:12.5px;color:#ffd98a;margin-bottom:6px;line-height:1.5"></div>
+      <table id="party"></table>
+    </div>
+    <div class="box">
+      <h3>ログ</h3>
+      <div id="log"></div>
+    </div>
+    <div class="box">
+      <details>
+        <summary>このシミュの処理法（ぬけまる式）</summary>
+        <ul>
+          <li><b>光塵の剣</b>：6本の直線エクサ（光と闇）が3組で順に進む。予め広い所で待機し、予兆を見て1回目の範囲のあと少し下がり、2回目の範囲を見たら交点へ駆け込む。これを3回。</li>
+          <li><b>アク・モーン</b>：タゲサの左右からランダム1人に頭割り。ボスを見て左にMT組（MT・H1・D1・D3）、右にST組（ST・H2・D2・D4）。詠唱が始まった時点のMTの位置でボスの向きが固定。</li>
+          <li><b>パラダイスリゲインド</b>：2人用の塔が3つ順番に出る。最初の塔＝6時。6時はH1H2。1回目の安置側に出る塔をD3D4、反対側の塔をD1D2（1回目の着弾後に移動）。MTは0時。</li>
+          <li><b>光と闇の片翼</b>：光の翼＝左側＋前方右45°、闇の翼＝右側＋前方左45°（225°）。線の円範囲は光＝一番遠い人、闇＝一番近い人（ヘイト1位以外）。<br>1回目が光：STは4時の外周で誘導 → 2回目（闇）はMTが0時の中央寄り。<br>1回目が闇：STは8時の中央寄りで誘導 → 2回目（光）はMTが0時の外周。<br>片翼の詠唱が始まったらST挑発、2回目はSTの方を向く。ヒーラーは2回目の安置側へ避難。</li>
+          <li><b>星霊の剣</b>：ボス背面のタゲサの切れ目でMT組（南西）・ST組（南東）に縦1列。先頭が耐性低下を受けるので、先頭は受けたら反対の列の最後尾へ。先頭はMT/ST → D1/D2 → D3/D4 → H1/H2。受けたら一度範囲から出て、残った範囲が消えたら並び直す。</li>
+          <li><b>パンドラの櫃</b>：タンクLB3で受ける全体攻撃（このシミュでは表示のみ）。</li>
+        </ul>
+        <p>処理法・立ち位置は「ふうさんのFF14攻略」絶エデンP5の図（ぬけまる式）を参考にしています。タイミングはcactbotのタイムライン。直線エクサの間隔・幅・進む速さ、塔や円範囲の大きさは図からの推定値です。</p>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+const R = 20, SPD = 6.5;
+const ORDER = ['MT','ST','H1','H2','D1','D2','D3','D4'];
+const KIND = {MT:'T',ST:'T',H1:'H',H2:'H',D1:'D',D2:'D',D3:'D',D4:'D'};
+const COL = {T:'#4a8cff',H:'#3ecf6e',D:'#ff5a5a'};
+const LP = {MT:'L',H1:'L',D1:'L',D3:'L', ST:'R',H2:'R',D2:'R',D4:'R'};   // MT組（左）・ST組（右）
+const BOSS_R = 5.5;                                                      // ターゲットサークル
+// ---------- タイムライン（cactbot基準。光塵の剣の詠唱開始＝0秒） ----------
+const FB_T = [0, 113.0, 203.5];          // 光塵の剣 詠唱開始
+const PR_T = [41.2, 158.2];              // パラダイスリゲインド 詠唱完了（1つ目の塔）
+const PS_T = [72.6, 184.4];              // 星霊の剣 1回目
+const BOX_T = 106.9, END_T = 241;
+// 光塵の剣：6本の直線エクサフレア（中心Oから距離10の8角形の6辺、Oは場の中心から6.4ずれる）
+const EXA_R = 10, EXA_W = 5, EXA_N = 8, EXA_OFF = 6.4, EXA_I = 1.8;
+const FB_RAID = 6.0, FB_W0 = 17.2, FB_AKH = 33.0;
+const AKH_R = 4;
+// パラダイスリゲインド
+const TW_D = 7.5, TW_R = 3, TETHER_R = 4;
+// 星霊の剣
+const PS_HW = 2.5, PS_GAP = 4.6, PS_RES = 16;
+const START_OPT = {all:-3, pr1:37.8, ps1:66, fb2:110, pr2:150, ps2:178, fb3:200};
+const START_NAME = {all:'最初', pr1:'1周目 パラダイスリゲインド', ps1:'1周目 星霊の剣', fb2:'2周目 光塵の剣', pr2:'2周目 パラダイスリゲインド', ps2:'2周目 星霊の剣', fb3:'3回目 光塵の剣'};
+
+const $ = id => document.getElementById(id);
+const vec = d => { const r = d*Math.PI/180; return {x:Math.sin(r), y:-Math.cos(r)}; };
+const add = (a,b) => ({x:a.x+b.x, y:a.y+b.y});
+const sub = (a,b) => ({x:a.x-b.x, y:a.y-b.y});
+const mul = (a,s) => ({x:a.x*s, y:a.y*s});
+const dot = (a,b) => a.x*b.x + a.y*b.y;
+const len = a => Math.hypot(a.x,a.y);
+const dist = (a,b) => len(sub(a,b));
+const norm = a => { const l = len(a); return l < 1e-6 ? {x:0,y:0} : mul(a,1/l); };
+const mod = (a,m) => ((a%m)+m)%m;
+const angOf = p => mod(Math.atan2(p.x, -p.y)*180/Math.PI, 360);
+const P = (a, r) => mul(vec(a), r);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const shuffle = arr => { for (let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
+const EL = {light:'光', dark:'闇'};
+
+let S = null;
+const keys = {};
+function jitter(p, r){ return mul(vec(ORDER.indexOf(p.id)*45+22.5), r); }
+const GRID = [];
+for (let x=-19; x<=19; x+=1) for (let y=-19; y<=19; y+=1) if (Math.hypot(x,y) <= 18.6) GRID.push({x,y});
+
+// ---------- セットアップ ----------
+function makeFB(tb){
+  // 基準形：1組目＝法線0°・315°、2組目＝270°・225°、3組目＝180°・135°、Oは270°方向へ6.4
+  const rho = pick([0,45,90,135,180,225,270,315]), m = pick([1,-1]);
+  const tr = a => mod(rho + m*a, 360);
+  const lines = [];
+  [[0,315],[270,225],[180,135]].forEach((pr, j) => {
+    const els = shuffle(['light','dark']);
+    pr.forEach((a, i) => lines.push({n: tr(a), el: els[i], pair: j}));
+  });
+  const oDir = tr(270), O = P(oDir, EXA_OFF);
+  const W0 = tb + FB_W0, waves = [];
+  lines.forEach((l, li) => { for (let k=0;k<EXA_N;k++) waves.push({t: W0 + (2*l.pair + k)*EXA_I, li, k}); });
+  waves.sort((a,b) => a.t - b.t);
+  return {tb, lines, oDir, O, W0, waves, akhCast: W0 + 8*EXA_I, akh: tb + FB_AKH, end: W0 + (4 + EXA_N - 1)*EXA_I + 0.6, wait: P(oDir, 9.5), lockF: null};
+}
+function makePR(tp){
+  const first = pick([180, 300, 60]);                       // 1つ目の塔（S／NW／NE）
+  const rot = first - 180;                                   // 1つ目の塔＝6時
+  const A = a => mod(rot + a, 360);
+  const e1 = pick(['light','dark']), e2 = e1 === 'light' ? 'dark' : 'light';
+  const s1 = e1 === 'light' ? 60 : 300;                      // 1回目の安置側の塔（相対）
+  const s2 = s1 === 60 ? 300 : 60;
+  const secondRel = pick([60, 300]);                          // 2つ目に出る塔
+  const towers = [
+    {rel:180, t0:tp, t:tp + 10.2, ids:['H1','H2']},
+    {rel:secondRel, t0:tp + 4.5, t:tp + 13.9, ids: secondRel === s1 ? ['D3','D4'] : ['D1','D2']},
+    {rel:secondRel === 60 ? 300 : 60, t0:tp + 7.7, t:tp + 17.4, ids: secondRel === s1 ? ['D1','D2'] : ['D3','D4']}
+  ];
+  towers.forEach(w => w.pos = P(A(w.rel), TW_D));
+  return {tp, rot, A, e1, e2, s1, s2, towers, c1: tp + 10.2, c2: tp + 13.9, wing1: tp + 4.5, wing2: tp + 7.7, end: tp + 17.8};
+}
+function makePS(ts){
+  const hits = [0,1,2,3].map(k => ts + k*PS_GAP);
+  // 先頭：MT/ST → D1/D2 → D3/D4 → H1/H2。先頭は受けたら反対の列の最後尾へ
+  let L = ['MT','D1','D3','H1'], Rr = ['ST','D2','D4','H2'];
+  const rounds = [];
+  for (let k=0;k<4;k++){
+    rounds.push({L:[...L], R:[...Rr]});
+    const fl = L.shift(), fr = Rr.shift();
+    L.push(fr); Rr.push(fl);
+  }
+  return {ts, hits, rounds, end: ts + 3*PS_GAP + 2.6};
+}
+function setup(){
+  const userRole = $('role').value;
+  const startKey = ($('from') && $('from').value) || 'all';
+  const players = ORDER.map(id => ({id, kind:KIND[id], user:id===userRole, pos:P(ORDER.indexOf(id)*45, 7), dead:false, res:{light:0, dark:0}, vuln:0, plan:null}));
+  S = {t: START_OPT[startKey], players, fx:[], running:true, paused:false, over:false, evi:0, face:0, aggro:'MT',
+       fbs: FB_T.map(makeFB), prs: PR_T.map(makePR), pss: PS_T.map(makePS)};
+  S.events = buildEvents().filter(e => e.t >= S.t);
+  // 途中から始めるときはその時点の位置へ
+  if (S.t > 0) S.players.forEach(p => { p.plan = null; p.pos = {...target(p)}; });
+  $('log').innerHTML = '';
+  log(startKey === 'all' ? 'P5 パンドラ・ミトロン 開始' : `${START_NAME[startKey]}から開始`);
+  renderParty();
+}
+const CASTS = [];
+function buildEvents(){
+  const ev = [];
+  CASTS.length = 0;
+  S.fbs.forEach((fb, i) => {
+    CASTS.push({s:fb.tb, e:fb.tb + FB_RAID, n:'光塵の剣'}, {s:fb.akhCast, e:fb.akh, n:'アク・モーン'});
+    ev.push({t:fb.tb + FB_RAID, f:() => log(`光塵の剣（全体攻撃）：6本の直線エクサが出現 → ${dirName(fb.oDir)}側の広い所で待機`)});
+    fb.waves.forEach(w => ev.push({t:w.t, f:() => exaHit(fb, w)}));
+    ev.push({t:fb.akhCast, f:() => { fb.lockF = angOf(byId('MT').pos); log('アク・モーン詠唱：ボスの向きが固定 → MT組・ST組に分かれる'); }});
+    ev.push({t:fb.akh, f:() => akhMorn(fb)});
+  });
+  S.prs.forEach(pr => {
+    CASTS.push({s:pr.tp - 5, e:pr.tp, n:'パラダイスリゲインド'}, {s:pr.wing1, e:pr.c1, n:'光と闇の片翼'});
+    ev.push({t:pr.tp, f:() => log(`パラダイスリゲインド：1つ目の塔（${dirName(pr.A(180))}）＝6時として向きを決める`)});
+    ev.push({t:pr.wing1, f:() => log(`2つ目の塔（${clock(pr.towers[1].rel)}）＋${EL[pr.e1]}の翼が光る → 1回目の安置は${pr.e1 === 'light' ? '右（2時側）' : '左（10時側）'}`)});
+    ev.push({t:pr.wing2, f:() => log(`3つ目の塔（${clock(pr.towers[2].rel)}）＋${EL[pr.e2]}の翼が光る`)});
+    ev.push({t:pr.c1, f:() => wingHit(pr, 1)});
+    ev.push({t:pr.c1 + 0.3, f:() => { S.aggro = 'ST'; log('ST挑発（スイッチ）'); }});
+    ev.push({t:pr.c2, f:() => wingHit(pr, 2)});
+    pr.towers.forEach((w, i) => ev.push({t:w.t, f:() => towerHit(pr, i)}));
+    ev.push({t:pr.end, f:() => { S.aggro = 'MT'; log('MTが挑発してボスを北へ向ける'); }});
+  });
+  S.pss.forEach(ps => {
+    CASTS.push({s:ps.ts - 4, e:ps.ts, n:'星霊の剣'});
+    ps.hits.forEach((h, k) => { ev.push({t:h, f:() => psHit(ps, k)}); ev.push({t:h + 2.0, f:() => psResidual(ps, k)}); });
+  });
+  CASTS.push({s:BOX_T - 8, e:BOX_T, n:'パンドラの櫃'});
+  ev.push({t:BOX_T, f:() => log('パンドラの櫃（タンクLB3で受ける全体攻撃）')});
+  ev.push({t:END_T, f:success});
+  return ev.sort((a,b) => a.t - b.t);
+}
+const byId = id => S.players.find(p => p.id === id);
+function dirName(a){ return ['北','北東','東','南東','南','南西','西','北西'][Math.round(mod(a,360)/45) % 8]; }
+function clock(rel){ return `${Math.round(mod(rel,360)/30) || 12}時`.replace('12時','0時'); }
+function log(msg){
+  const t = Math.max(0,S.t).toFixed(1);
+  $('log').insertAdjacentHTML('afterbegin', `<div><b>${t}s</b> ${msg}</div>`);
+}
+
+// ---------- 判定 ----------
+function fail(reasons, deadIds){
+  if (!reasons.length) return false;
+  S.over = true; S.running = false;
+  (deadIds || []).forEach(id => { const p = byId(id); if (p) p.dead = true; });
+  reasons.forEach(r => log('✖ ' + r));
+  showResult(false, reasons);
+  return true;
+}
+function bandHit(fb, w, pos, margin){
+  const l = fb.lines[w.li], s = dot(sub(pos, fb.O), vec(l.n)), m = margin || 0;
+  return s >= EXA_R - EXA_W*(w.k+1) - m && s <= EXA_R - EXA_W*w.k + m;
+}
+function exaHit(fb, w){
+  S.fx.push({type:'band', fb, w, until:S.t + 0.6});
+  const hit = S.players.filter(p => bandHit(fb, w, p.pos));
+  fail(hit.map(p => `${p.id}が${EL[fb.lines[w.li].el]}の直線エクサに当たった`), hit.map(p => p.id));
+}
+function akhMorn(fb){
+  if (fb.lockF === null) fb.lockF = angOf(byId('MT').pos);
+  const f = fb.lockF;
+  const side = p => mod(angOf(p.pos) - f, 360) < 180 ? 'R' : 'L';     // ボスから見て右／左
+  const tg = {};
+  ['R','L'].forEach(sd => { const c = S.players.filter(p => side(p) === sd); tg[sd] = c.length ? pick(c) : pick(S.players); });
+  const reasons = [], bad = new Set(), got = {};
+  ['R','L'].forEach(sd => { got[sd] = S.players.filter(p => dist(p.pos, tg[sd].pos) <= AKH_R); S.fx.push({type:'akh', pos:{...tg[sd].pos}, r:AKH_R, until:S.t + 0.8}); });
+  // MT組は「ボスを見て左」＝ボスから見て右
+  const want = {R: ORDER.filter(id => LP[id] === 'L'), L: ORDER.filter(id => LP[id] === 'R')};
+  S.players.forEach(p => {
+    const inR = got.R.includes(p), inL = got.L.includes(p);
+    if (inR && inL){ reasons.push(`${p.id}が両方のアク・モーンに入った`); bad.add(p.id); }
+    else if (!inR && !inL){ reasons.push(`${p.id}がアク・モーンの頭割りに入っていない`); bad.add(p.id); }
+    else if ((inR && !want.R.includes(p.id)) || (inL && !want.L.includes(p.id))){ reasons.push(`${p.id}が${LP[p.id] === 'L' ? 'MT組' : 'ST組'}ではない側の頭割りに入った`); bad.add(p.id); }
+  });
+  log(`アク・モーン：${tg.R.id}（MT組側）・${tg.L.id}（ST組側）に頭割り`);
+  fail(reasons, [...bad]);
+}
+function inCleave(pr, el, f, pos){
+  if (len(pos) < 1.2) return true;
+  const d = mod(angOf(pos) - f, 360);
+  return el === 'light' ? (d >= 180 || d <= 45) : (d <= 180 || d >= 315);
+}
+function wingHit(pr, n){
+  const el = n === 1 ? pr.e1 : pr.e2, tank = n === 1 ? 'MT' : 'ST', f = angOf(byId(tank).pos);
+  S.face = f;
+  S.fx.push({type:'cleave', el, f, until:S.t + 0.8});
+  const reasons = [], bad = new Set();
+  S.players.forEach(p => { if (p.id !== tank && inCleave(pr, el, f, p.pos)){ reasons.push(`${p.id}が${EL[el]}の片翼（${tank}への範囲）に当たった`); bad.add(p.id); } });
+  // 線（円範囲）：光＝一番遠い人、闇＝一番近い人（ヘイトトップ以外）
+  const aggro = n === 1 ? 'MT' : 'ST', want = n === 1 ? 'ST' : 'MT';
+  const cand = S.players.filter(p => p.id !== aggro).sort((a,b) => len(a.pos) - len(b.pos));
+  const tg = el === 'light' ? cand[cand.length-1] : cand[0];
+  S.fx.push({type:'tether', pos:{...tg.pos}, r:TETHER_R, until:S.t + 0.8});
+  if (tg.id !== want){ reasons.push(`${EL[el]}の線の円範囲が${tg.id}に付いた（${want}が${el === 'light' ? '一番遠く' : '一番近く'}にいる必要あり）`); bad.add(tg.id); }
+  S.players.forEach(p => { if (p !== tg && dist(p.pos, tg.pos) <= TETHER_R){ reasons.push(`${p.id}が${tg.id}の円範囲に巻き込まれた`); bad.add(p.id); } });
+  log(`${EL[el]}の片翼 → ${tank}／${EL[el]}の線 → ${tg.id}`);
+  fail(reasons, [...bad]);
+}
+function towerHit(pr, i){
+  const w = pr.towers[i], inn = S.players.filter(p => dist(p.pos, w.pos) <= TW_R);
+  S.fx.push({type:'tower', pos:{...w.pos}, r:TW_R, until:S.t + 0.8});
+  const reasons = [];
+  if (inn.length !== 2) reasons.push(`${i+1}つ目の塔（${clock(w.rel)}）が${inn.length}人（2人で踏む）`);
+  inn.forEach(p => { if (p.vuln > S.t) reasons.push(`${p.id}が被魔法ダメージ上昇中に${i+1}つ目の塔を踏んだ`); });
+  inn.forEach(p => p.vuln = S.t + 30);
+  log(`${i+1}つ目の塔（${clock(w.rel)}）：${inn.map(p => p.id).join('・') || 'なし'}`);
+  fail(reasons, inn.map(p => p.id));
+}
+function psLines(ps, k){
+  // 光＝ボスの左（西）、闇＝右（東）。それぞれの側のランダム1人へ
+  return ps.lines && ps.lines[k];
+}
+function psInLine(a, pos){ const d = vec(a), s = dot(pos, d); return s >= 0 && Math.abs(pos.x*d.y - pos.y*d.x) <= PS_HW; }
+function psHit(ps, k){
+  const left = S.players.filter(p => p.pos.x < 0), right = S.players.filter(p => p.pos.x >= 0);
+  const tl = left.length ? pick(left) : pick(S.players), tr = right.length ? pick(right) : pick(S.players);
+  const L = {el:'light', a:angOf(tl.pos)}, Rr = {el:'dark', a:angOf(tr.pos)};
+  ps.lines = ps.lines || []; ps.lines[k] = [L, Rr];
+  const reasons = [], bad = new Set();
+  [L, Rr].forEach(ln => {
+    S.fx.push({type:'psline', a:ln.a, el:ln.el, until:S.t + 0.7});
+    const hit = S.players.filter(p => psInLine(ln.a, p.pos)).sort((a,b) => len(a.pos) - len(b.pos));
+    hit.forEach(p => { if (p.res[ln.el] > S.t){ reasons.push(`${p.id}が${EL[ln.el]}耐性低下中に${EL[ln.el]}の頭割りを受けた`); bad.add(p.id); } });
+    if (hit[0]) hit[0].res[ln.el] = S.t + PS_RES;
+    ln.front = hit[0] ? hit[0].id : '—';
+  });
+  S.players.forEach(p => {
+    const a = psInLine(L.a, p.pos), b = psInLine(Rr.a, p.pos);
+    if (a && b){ reasons.push(`${p.id}が光と闇の両方の頭割りに入った`); bad.add(p.id); }
+    if (!a && !b){ reasons.push(`${p.id}が星霊の剣${k+1}回目の頭割りに入っていない`); bad.add(p.id); }
+  });
+  log(`星霊の剣${k+1}回目：光の先頭 ${L.front}・闇の先頭 ${Rr.front}`);
+  fail(reasons, [...bad]);
+}
+function psResidual(ps, k){
+  if (!ps.lines || !ps.lines[k]) return;
+  const lines = ps.lines[k], reasons = [], bad = new Set();
+  lines.forEach(ln => {
+    S.fx.push({type:'psres', a:ln.a, el:ln.el, until:S.t + 0.6});
+    S.players.forEach(p => { if (psInLine(ln.a, p.pos)){ reasons.push(`${p.id}が星霊の剣${k+1}回目の残った範囲（${EL[ln.el]}）に当たった`); bad.add(p.id); } });
+  });
+  fail(reasons, [...bad]);
+}
+function success(){
+  log('P5 ギミック突破！（このあとパラダイスロスト＝時間切れ）');
+  S.over = true; S.running = false;
+  showResult(true, []);
+}
+
+// ---------- ボット ----------
+function idle(p){ return add(P(180, 7), jitter(p, 1.5)); }
+function akhCenters(fb, f){
+  // ボスを見て左（MT組）・右（ST組）の頭割り位置：アク・モーン前後の直線エクサに当たらない所を選ぶ
+  const key = Math.round(f);
+  if (fb.akhC && fb.akhC.key === key) return fb.akhC;
+  const ws = fb.waves.filter(w => w.t >= fb.akh - 1.6 && w.t <= fb.akh + 0.6);
+  let best = null, bs = 1e9;
+  for (let da = 18; da <= 70; da += 4) for (let r = 5.5; r <= 13; r += 0.5){
+    const L = P(f + da, r), Rr = P(f - da, r);
+    let bad = 0;
+    for (const w of ws){ if (bandHit(fb, w, L, 2.2)) bad++; if (bandHit(fb, w, Rr, 2.2)) bad++; }
+    const sc = bad*100 + Math.abs(da - 32) * 0.15 + Math.abs(r - 8.5) * 0.3;
+    if (sc < bs){ bs = sc; best = {L, R:Rr}; }
+  }
+  fb.akhC = {key, L:best.L, R:best.R};
+  return fb.akhC;
+}
+function fbAnchor(p, fb, t){
+  if (t >= fb.akhCast - 3 && t < fb.akh + 0.4){
+    const f = fb.lockF ?? fb.oDir;
+    if (fb.lockF === null && p.id === 'MT') return P(f, 7.5);          // MTはボスの正面でボスの向きを固定させる
+    const c = akhCenters(fb, f);
+    return add(LP[p.id] === 'L' ? c.L : c.R, jitter(p, 0.9));
+  }
+  return add(fb.wait, jitter(p, 1.6));
+}
+function fbTarget(p, fb, t){
+  const anchor = fbAnchor(p, fb, t);
+  if (t < fb.W0 - 3.5) return anchor;
+  if (p.plan && p.plan.fb === fb && t - p.plan.at < 0.2) return p.plan.pos;
+  const H = 3.6, up = fb.waves.filter(w => w.t > t && w.t <= t + H);
+  let best = null, bestScore = 1e9;
+  const cands = GRID.concat([anchor, p.pos]);
+  for (const q of cands){
+    const d = dist(p.pos, q), ta = t + d/SPD + 0.08;
+    let ok = true, margin = 9;
+    for (const w of up){
+      if (w.t <= ta){
+        const tt = Math.max(0, (w.t - t)*SPD/Math.max(d, 1e-6)), pos = d < 1e-6 ? q : add(p.pos, mul(sub(q, p.pos), Math.min(1, tt)));
+        if (bandHit(fb, w, pos, 0.45)){ ok = false; break; }
+      } else {
+        if (bandHit(fb, w, q, 0.6)){ ok = false; break; }
+      }
+    }
+    if (!ok) continue;
+    const sc = dist(q, anchor) + 0.3*d;
+    if (sc < bestScore){ bestScore = sc; best = q; }
+  }
+  if (!best) best = p.plan ? p.plan.pos : anchor;
+  else if (!(t >= fb.akhCast - 3 && t < fb.akh + 0.4)) {
+    // 全員が同じ点に重ならないよう、安全なら少しずらす
+    const jq = add(best, jitter(p, 0.8)), d = dist(p.pos, jq), ta = t + d/SPD + 0.08;
+    if (len(jq) < 18.8 && !up.some(w => w.t > ta && bandHit(fb, w, jq, 0.6)) && !up.some(w => w.t <= ta && bandHit(fb, w, add(p.pos, mul(sub(jq, p.pos), Math.min(1, (w.t - t)*SPD/Math.max(d,1e-6)))), 0.45))) best = jq;
+  }
+  p.plan = {fb, at:t, pos:best};
+  return best;
+}
+function prTarget(p, pr, t){
+  if (t < pr.tp) return add(P(0, 3), jitter(p, 2.2));
+  const A = pr.A, light1 = pr.e1 === 'light';
+  const after1 = t >= pr.c1 + 0.15;
+  const dark2 = pr.e2 === 'dark';
+  switch (p.id){
+    case 'MT':
+      if (!after1) return P(A(0), 8);
+      return dark2 ? P(A(0), 3) : P(A(0), 18);
+    case 'ST':
+      return light1 ? P(A(120), 17) : P(A(240), 3.5);
+    case 'H1': case 'H2': {
+      const sgn = light1 ? -1 : 1, i = p.id === 'H1' ? 0 : 1;
+      if (t < pr.c1 + 0.15) return P(A(180 + sgn*(9 + 6*i)), 7 + i*0.9);
+      return P(A(dark2 ? 45 : 315) + (i ? 10 : 0), 12.5);
+    }
+    default: {
+      // DPS：1回目の安置側の塔で待機。1回目の着弾後、D1D2は反対側の塔へ、D3D4はそのまま
+      const r = ['D1','D3'].includes(p.id) ? 6.6 : 8.4;
+      if (!after1) return P(A(pr.s1 === 60 ? 68 : 292), r);
+      if (['D3','D4'].includes(p.id)) return P(A(pr.s1 === 60 ? 62 : 298), r);
+      return P(A(pr.s2 === 300 ? 310 : 50), r);
+    }
+  }
+}
+function psTarget(p, ps, t){
+  for (let k=0;k<4;k++){
+    const h = ps.hits[k];
+    if (t < h + 0.05){
+      const rd = ps.rounds[k], inL = rd.L.indexOf(p.id), inR = rd.R.indexOf(p.id);
+      return inL >= 0 ? P(210, 5.2 + 1.9*inL) : P(150, 5.2 + 1.9*inR);
+    }
+    if (t < h + 2.25) return add(P(180, 10), jitter(p, 1.0));
+  }
+  return idle(p);
+}
+function target(p){
+  const t = S.t;
+  for (const fb of S.fbs) if (t >= fb.tb - 1 && t < fb.end) return fbTarget(p, fb, t);
+  for (const pr of S.prs) if (t >= pr.tp - 6 && t < pr.end) return prTarget(p, pr, t);
+  for (const ps of S.pss) if (t >= ps.ts - 7 && t < ps.end) return psTarget(p, ps, t);
+  return idle(p);
+}
+function moveBot(p, tgt, dt){
+  const d = sub(tgt, p.pos), l = len(d), sp = SPD*dt;
+  p.pos = l <= sp ? {...tgt} : add(p.pos, mul(d, sp/l));
+}
+function bossFace(){
+  const t = S.t;
+  for (const fb of S.fbs) if (fb.lockF !== null && t >= fb.akhCast && t < fb.akh + 0.6) return fb.lockF;
+  for (const ps of S.pss) if (t >= ps.ts - 5 && t < ps.end) return 0;
+  const tank = byId(S.aggro);
+  return len(tank.pos) > 0.5 ? angOf(tank.pos) : S.face;
+}
+
+// ---------- 1ステップ ----------
+function step(dt){
+  S.t += dt;
+  S.players.forEach(p => {
+    if (p.user){
+      let v = {x:0,y:0};
+      const fw = vec(cam), rt = vec(cam+90);
+      if (keys.w) v = add(v, fw);
+      if (keys.s) v = sub(v, fw);
+      if (keys.d) v = add(v, rt);
+      if (keys.a) v = sub(v, rt);
+      if (v.x || v.y) v = norm(v);
+      const fromKey = !!(v.x || v.y);
+      if (pad.mx || pad.my){
+        let pv = add(mul(fw, -pad.my), mul(rt, pad.mx));
+        const m = len(pv); if (m > 1) pv = mul(pv, 1/m);
+        v = add(v, pv); if (len(v) > 1) v = norm(v);
+      }
+      if (v.x || v.y) p.pos = add(p.pos, mul(v, SPD*dt));
+      moveSrc = (v.x || v.y) ? (fromKey ? (pad.mx || pad.my ? 'キー＋パッド' : 'キー') : 'パッド') : '';
+    } else moveBot(p, target(p), dt);
+    if (len(p.pos) > R - 0.6) p.pos = mul(norm(p.pos), R - 0.6);
+  });
+  S.face = bossFace();
+  while (S.evi < S.events.length && S.events[S.evi].t <= S.t){
+    S.events[S.evi++].f();
+    if (S.over) return;
+  }
+  S.fx = S.fx.filter(f => f.until > S.t);
+}
+
+// ---------- 画面 ----------
+function phaseHint(p){
+  const t = S.t;
+  for (const fb of S.fbs) if (t < fb.end) return t < fb.akhCast - 3 ? '光塵の剣：予兆を見て、範囲が通り過ぎた所（交点）へ駆け込む' : `アク・モーン：${LP[p.id] === 'L' ? 'MT組（ボスを見て左）' : 'ST組（ボスを見て右）'}で頭割り`;
+  for (const pr of S.prs) if (t < pr.end) return prHint(p, pr);
+  for (const ps of S.pss) if (t < ps.end) return '星霊の剣：MT組は南西・ST組は南東に縦1列。先頭（T→近接→遠隔→ヒラ）は受けたら反対の列の最後尾へ';
+  return '';
+}
+function prHint(p, pr){
+  const l1 = pr.e1 === 'light';
+  switch (p.id){
+    case 'MT': return `0時でボスを向ける → 1回目後は${pr.e2 === 'dark' ? '0時の中央寄り（闇＝一番近い人に円範囲）' : '0時の外周（光＝一番遠い人に円範囲）'}`;
+    case 'ST': return l1 ? '4時の外周で光の線（一番遠い人）を誘導 → 片翼の詠唱で挑発' : '8時の中央寄りで闇の線（一番近い人）を誘導 → 片翼の詠唱で挑発';
+    case 'H1': case 'H2': return `6時の塔の${l1 ? '右' : '左'}側 → 踏んだら${pr.e2 === 'dark' ? '2時側' : '10時側'}へ避難`;
+    case 'D3': case 'D4': return `${l1 ? '2時' : '10時'}の塔（1回目の安置側）`;
+    default: return `${l1 ? '2時' : '10時'}で待機 → 1回目の着弾後、反対側（${l1 ? '10時' : '2時'}）の塔へ`;
+  }
+}
+function showResult(ok, reasons){
+  const ov = $('overlay');
+  ov.innerHTML = `<div class="card">
+    <h2>${ok ? '✔ クリア！' : '✖ 失敗'}</h2>
+    ${reasons.length ? '<ul>' + reasons.map(r => `<li>${r}</li>`).join('') + '</ul>' : ''}
+    <div class="info">経過 ${Math.max(0,S.t).toFixed(1)} 秒</div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="again">もう一度</button></div>
+  </div>`;
+  ov.hidden = false;
+  $('again').onclick = start;
+  renderParty();
+}
+function showIntro(){
+  const ov = $('overlay');
+  ov.innerHTML = `<div class="card">
+    <h2>P5 パンドラ・ミトロン 練習</h2>
+    <div class="info">ロールと開始位置を選んで「スタート」。<br>光塵の剣 → パラダイスリゲインド → 星霊の剣 → パンドラの櫃 → 2周目 → 3回目の光塵の剣まで通しで練習できます。<br>処理法はぬけまる式です（右下の説明を参照）。</div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="go">スタート</button></div>
+  </div>`;
+  ov.hidden = false;
+  $('go').onclick = start;
+}
+function start(){
+  clearKeys();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  setup();
+  $('overlay').hidden = true;
+  $('pause').textContent = '一時停止';
+}
+function renderParty(){
+  if (!S) return;
+  const t = S.t;
+  $('party').innerHTML = S.players.map(p => {
+    const tags = [];
+    if (p.res.light > t) tags.push(`<span style="color:#ffe27a">光耐性↓${(p.res.light - t).toFixed(0)}</span>`);
+    if (p.res.dark > t) tags.push(`<span style="color:#c99bff">闇耐性↓${(p.res.dark - t).toFixed(0)}</span>`);
+    if (p.vuln > t) tags.push('<span style="color:#ff9b9b">塔済</span>');
+    return `<tr class="${p.user ? 'me' : ''}"><td><span class="tag ${p.kind}">${p.id}</span>${p.user ? ' ★' : ''}</td><td>${tags.join(' ')}</td><td>${S.aggro === p.id ? '<span style="color:#ffcf5a">ヘイト1位</span>' : ''}</td><td>${p.dead ? '✖' : ''}</td></tr>`;
+  }).join('');
+  const me = S.players.find(p => p.user);
+  $('roleHint').textContent = me ? phaseHint(me) : '';
+}
+
+// ---------- 描画 ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+const ov = $('ov'), octx = ov.getContext('2d');
+let pitch = 0;
+const PERSP = 1.6;
+function proj(q){
+  const a = pitch*Math.PI/180, Pp = PERSP*cv.width;
+  const x = q.x - cv.width/2, y = q.y - cv.height/2;
+  const f = Pp/(Pp - y*Math.sin(a));
+  return {x: cv.width/2 + x*f, y: cv.height/2 + y*Math.cos(a)*f, f};
+}
+function applyTilt(){
+  const w = cv.clientWidth || 1;
+  cv.style.transform = pitch > 0.01 ? `perspective(${PERSP*w}px) rotateX(${pitch}deg)` : '';
+}
+function bcircle(p, r, fill, stroke, lw, lift){
+  const s = sc(), q = proj(toS(p)), rr = r*s*q.f, up = (lift ?? r)*s*q.f*Math.sin(pitch*Math.PI/180);
+  octx.beginPath(); octx.arc(q.x, q.y - up, rr, 0, Math.PI*2);
+  if (fill){ octx.fillStyle = fill; octx.fill(); }
+  if (stroke){ octx.strokeStyle = stroke; octx.lineWidth = lw || 2; octx.stroke(); }
+  return {x:q.x, y:q.y - up, f:q.f};
+}
+function sc(){ return cv.width/(2*R+2); }
+let cam = 0;
+function rot(p, deg){ const r = deg*Math.PI/180, c = Math.cos(r), sn = Math.sin(r); return {x: p.x*c - p.y*sn, y: p.x*sn + p.y*c}; }
+function toS(p){ const s = sc(), q = rot(p, -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
+function circle(p, r, fill, stroke, lw, dash){
+  const q = toS(p), s = sc();
+  ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.setLineDash(dash || []); ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); ctx.setLineDash([]); }
+}
+function line(a, b, color, w, dash){
+  const p = toS(a), q = toS(b);
+  ctx.setLineDash(dash || []); ctx.strokeStyle = color; ctx.lineWidth = w || 2;
+  ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]);
+}
+function poly(pts, fill, stroke, lw){
+  ctx.beginPath(); pts.forEach((p,i) => { const q = toS(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath();
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+}
+function sector(a0, a1, r, fill){
+  const pts = [{x:0,y:0}], n = Math.max(4, Math.ceil(Math.abs(a1 - a0)/6));
+  for (let k=0;k<=n;k++) pts.push(P(a0 + (a1 - a0)*k/n, r));
+  poly(pts, fill);
+}
+function clipArena(fn){
+  const c = toS({x:0,y:0}), s = sc();
+  ctx.save(); ctx.beginPath(); ctx.arc(c.x, c.y, R*s, 0, Math.PI*2); ctx.clip(); fn(); ctx.restore();
+}
+function text(p, str, color, size, dy, lift){
+  const s = sc(), q = proj(toS(p)), up = (lift || 0)*s*q.f*Math.sin(pitch*Math.PI/180);
+  octx.fillStyle = color; octx.font = `600 ${Math.round(size*Math.min(1.3, q.f))}px "Hiragino Sans","Noto Sans JP",sans-serif`;
+  octx.textAlign = 'center'; octx.textBaseline = 'middle';
+  octx.fillText(str, q.x, q.y - up + (dy||0)*q.f);
+}
+const ELC = {light:'255,226,120', dark:'176,110,255'};
+function bandPoly(fb, li, k){
+  // 帯（法線方向にs∈[lo,hi]、線方向に±40）
+  const l = fb.lines[li], n = vec(l.n), tg = vec(l.n + 90);
+  const lo = EXA_R - EXA_W*(k+1), hi = EXA_R - EXA_W*k;
+  const c = a => add(fb.O, mul(n, a));
+  return [add(c(lo), mul(tg, 40)), add(c(hi), mul(tg, 40)), add(c(hi), mul(tg, -40)), add(c(lo), mul(tg, -40))];
+}
+function drawFB(fb, t){
+  if (t < fb.tb + FB_RAID || t > fb.end) return;
+  clipArena(() => {
+    // 6本の線
+    fb.lines.forEach((l, li) => {
+      const n = vec(l.n), tg = vec(l.n + 90), c = add(fb.O, mul(n, EXA_R));
+      const doneK = fb.waves.filter(w => w.li === li && w.t <= t).length;
+      if (doneK >= EXA_N) return;
+      line(add(c, mul(tg, 40)), add(c, mul(tg, -40)), `rgba(${ELC[l.el]},${doneK ? 0.25 : 0.85})`, doneK ? 1.5 : 3);
+    });
+    // 最初の予兆（矢印つき）：各組の1発目の2.5秒前から
+    fb.lines.forEach((l, li) => {
+      const st = fb.W0 + 2*l.pair*EXA_I;
+      if (t >= st - 2.5 && t < st){
+        const k = (t - (st - 2.5))/2.5;
+        poly(bandPoly(fb, li, 0), `rgba(${ELC[l.el]},${0.10 + 0.18*k})`, `rgba(${ELC[l.el]},.6)`, 1.5);
+        const n = vec(l.n), tg = vec(l.n + 90);
+        for (let j=-4;j<=4;j++){
+          const base = add(fb.O, add(mul(n, EXA_R - 1.2), mul(tg, j*4.5))), tip = add(base, mul(n, -2.6));
+          line(base, tip, `rgba(255,255,255,${0.5 + 0.3*k})`, 2.5);
+          line(tip, add(tip, add(mul(n, 0.9), mul(tg, 0.8))), `rgba(255,255,255,${0.5 + 0.3*k})`, 2.5);
+          line(tip, add(tip, add(mul(n, 0.9), mul(tg, -0.8))), `rgba(255,255,255,${0.5 + 0.3*k})`, 2.5);
+        }
+      }
+    });
+    // 予兆表示ONのとき：次の帯を薄く
+    if ($('tele').checked) fb.waves.forEach(w => { if (w.k > 0 && w.t > t && w.t - t < 0.9) poly(bandPoly(fb, w.li, w.k), `rgba(${ELC[fb.lines[w.li].el]},${0.16*(1 - (w.t - t)/0.9)})`, null); });
+  });
+}
+function drawPR(pr, t){
+  if (t < pr.tp || t > pr.end) return;
+  pr.towers.forEach((w, i) => {
+    if (t < w.t0 || t > w.t + 0.1) return;
+    const n = S.players.filter(p => dist(p.pos, w.pos) <= TW_R).length;
+    circle(w.pos, TW_R, 'rgba(255,170,80,.12)', '#ffb05a', 3);
+    text(w.pos, `${n}/2`, '#ffd9a8', Math.round(sc()*0.8), 0, 0.2);
+  });
+  // 翼の光：片翼の詠唱から各着弾まで
+  [[pr.wing1, pr.c1, pr.e1, 'MT'], [pr.wing2, pr.c2, pr.e2, 'ST']].forEach(([a, b, el, tank], i) => {
+    if (t < a || t > b) return;
+    const side = el === 'light' ? -1 : 1, f = S.face;
+    text(add({x:0,y:0}, P(f + side*90, 2.6)), el === 'light' ? '光の翼' : '闇の翼', `rgb(${ELC[el]})`, Math.round(sc()*0.75), 0, 1.6);
+    if ($('tele').checked && t > b - 2.0){
+      const fT = angOf(byId(tank).pos);
+      clipArena(() => {
+        if (el === 'light'){ sector(fT + 180, fT + 360, R, `rgba(${ELC[el]},.10)`); sector(fT, fT + 45, R, `rgba(${ELC[el]},.10)`); }
+        else { sector(fT, fT + 180, R, `rgba(${ELC[el]},.10)`); sector(fT - 45, fT, R, `rgba(${ELC[el]},.10)`); }
+      });
+    }
+    // 線：光＝一番遠い人、闇＝一番近い人（ヘイト1位以外）
+    if (t >= a){
+      const aggro = i === 0 ? 'MT' : 'ST';
+      const cand = S.players.filter(p => p.id !== aggro).sort((x,y) => len(x.pos) - len(y.pos));
+      const tg = el === 'light' ? cand[cand.length-1] : cand[0];
+      line({x:0,y:0}, tg.pos, `rgba(${ELC[el]},.85)`, 3);
+      if ($('tele').checked) circle(tg.pos, TETHER_R, `rgba(${ELC[el]},.08)`, `rgba(${ELC[el]},.6)`, 2, [6,5]);
+    }
+  });
+}
+function drawPS(ps, t){
+  if (t < ps.ts - 5 || t > ps.end) return;
+  // 頭割りの線：発動の1.5秒前から狙われている人に向けて予兆
+  ps.hits.forEach((h, k) => {
+    if (t >= h - 1.5 && t < h){
+      const left = S.players.filter(p => p.pos.x < 0), right = S.players.filter(p => p.pos.x >= 0);
+      [[left, 'light'], [right, 'dark']].forEach(([grp, el]) => {
+        if (!grp.length) return;
+        const a = angOf(grp.reduce((s, p) => add(s, p.pos), {x:0,y:0}));
+        if ($('tele').checked) clipArena(() => drawRay(a, `rgba(${ELC[el]},.12)`, `rgba(${ELC[el]},.5)`));
+      });
+    }
+    if (ps.lines && ps.lines[k] && t >= h && t < h + 2.0) ps.lines[k].forEach(ln => clipArena(() => drawRay(ln.a, `rgba(${ELC[ln.el]},${0.10 + 0.12*((t - h)/2)})`, `rgba(${ELC[ln.el]},.7)`)));
+  });
+}
+function drawRay(a, fill, stroke){
+  const d = vec(a), n = vec(a + 90);
+  poly([mul(n, PS_HW), add(mul(n, PS_HW), mul(d, 40)), add(mul(n, -PS_HW), mul(d, 40)), mul(n, -PS_HW)], fill, stroke, 1.5);
+}
+function drawFloor(s){
+  const c = toS({x:0,y:0});
+  const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R*s);
+  g.addColorStop(0, '#5a3a2a'); g.addColorStop(.55, '#3d2a22'); g.addColorStop(.92, '#2a1d19'); g.addColorStop(1, '#6b5040');
+  ctx.beginPath(); ctx.arc(c.x, c.y, R*s, 0, Math.PI*2); ctx.fillStyle = g; ctx.fill();
+  clipArena(() => {
+    for (let k=-20;k<=20;k+=2.5){ line({x:k, y:-20}, {x:k, y:20}, 'rgba(255,220,180,.06)', 1); line({x:-20, y:k}, {x:20, y:k}, 'rgba(255,220,180,.06)', 1); }
+    [4, 9, 14].forEach(r => circle({x:0,y:0}, r, null, 'rgba(255,200,150,.10)', 1.5));
+  });
+  circle({x:0,y:0}, R, null, '#c9a070', 4);
+}
+function draw(){
+  const s = sc();
+  applyTilt();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  octx.clearRect(0,0,ov.width,ov.height);
+  ctx.fillStyle = '#0b0d14'; ctx.fillRect(0,0,cv.width,cv.height);
+  drawFloor(s);
+  [['A',0,'255,70,70',0],['1',45,'255,70,70',1],['B',90,'255,210,60',0],['2',135,'255,210,60',1],
+   ['C',180,'80,170,255',0],['3',225,'80,170,255',1],['D',270,'190,110,255',0],['4',315,'190,110,255',1]].forEach(([l,a,c,sq]) => {
+    const p = P(a, 10), q = toS(p), h = s*1.0;
+    ctx.save(); ctx.shadowColor = `rgb(${c})`; ctx.shadowBlur = s*0.8;
+    ctx.fillStyle = `rgba(${c},.22)`; ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 2.5;
+    ctx.beginPath(); if (sq) ctx.rect(q.x-h, q.y-h, h*2, h*2); else ctx.arc(q.x, q.y, h, 0, Math.PI*2);
+    ctx.fill(); ctx.stroke(); ctx.restore();
+    text(p, l, '#fff', Math.round(s*1.2), 0, 1.1);
+  });
+  if (!S){ compass(s); return; }
+  const t = S.t;
+  S.fbs.forEach(fb => drawFB(fb, t));
+  S.prs.forEach(pr => drawPR(pr, t));
+  S.pss.forEach(ps => drawPS(ps, t));
+  // エフェクト
+  S.fx.forEach(f => {
+    const k = Math.max(0, (f.until - t)/0.7);
+    if (f.type === 'band'){ const el = f.fb.lines[f.w.li].el; clipArena(() => poly(bandPoly(f.fb, f.w.li, f.w.k), `rgba(${ELC[el]},${0.55*k})`, `rgba(255,255,255,${0.5*k})`, 1.5)); return; }
+    if (f.type === 'cleave'){ clipArena(() => { const fT = f.f;
+      if (f.el === 'light'){ sector(fT + 180, fT + 360, R, `rgba(${ELC.light},${0.45*k})`); sector(fT, fT + 45, R, `rgba(${ELC.light},${0.45*k})`); }
+      else { sector(fT, fT + 180, R, `rgba(${ELC.dark},${0.45*k})`); sector(fT - 45, fT, R, `rgba(${ELC.dark},${0.45*k})`); } }); return; }
+    if (f.type === 'psline' || f.type === 'psres'){ clipArena(() => drawRay(f.a, `rgba(${ELC[f.el]},${(f.type === 'psres' ? 0.5 : 0.6)*k})`, `rgba(255,255,255,${0.5*k})`)); return; }
+    const c = {akh:'255,140,200', tether:'255,160,90', tower:'255,190,110'}[f.type] || '255,255,255';
+    circle(f.pos, f.r, `rgba(${c},${0.3*k})`, `rgba(${c},${0.9*k})`, 2);
+  });
+  // アク・モーンの予兆（詠唱中）
+  S.fbs.forEach(fb => { if (t >= fb.akhCast && t < fb.akh && fb.lockF !== null && $('tele').checked){
+    text(P(fb.lockF + 90, 3), 'MT組', '#cfe2ff', Math.round(s*0.6), 0, 1); text(P(fb.lockF - 90, 3), 'ST組', '#ffd0d0', Math.round(s*0.6), 0, 1);
+  }});
+  // ボス（パンドラ）：ターゲットサークル＋向き
+  { const f = S.face, gap = 34;
+    const c = toS({x:0,y:0});
+    ctx.save(); ctx.strokeStyle = 'rgba(230,40,40,.9)'; ctx.lineWidth = s*0.35; ctx.beginPath();
+    const a0 = (f + 180 + gap/2 - cam - 90)*Math.PI/180, a1 = (f + 180 - gap/2 - cam - 90 + 360)*Math.PI/180;
+    ctx.arc(c.x, c.y, BOSS_R*s, a0, a1); ctx.stroke(); ctx.restore();
+    const tip = P(f, BOSS_R + 1.1), bl = P(f - 7, BOSS_R + 0.1), br = P(f + 7, BOSS_R + 0.1);
+    poly([tip, bl, br], 'rgba(230,40,40,.95)');
+    bcircle({x:0,y:0}, 1.6, '#4a2c3f', '#ff9ad0', 3, 2);
+    text({x:0,y:0}, 'パンドラ', '#ffe0f0', Math.round(s*0.6), 0, 2);
+  }
+  // ヒント
+  const me = S.players.find(p => p.user);
+  if (me && $('hint').checked && S.running){
+    const save = me.plan, tg = target(me); me.plan = save;
+    circle(tg, 0.9, null, '#ffcf5a', 2, [4,4]);
+    line(me.pos, tg, 'rgba(255,207,90,.6)', 1.5, [4,6]);
+  }
+  // プレイヤー
+  [...S.players].sort((a,b) => (a.user?1:0) - (b.user?1:0)).forEach(p => {
+    circle(p.pos, 0.6, 'rgba(0,0,0,.35)');
+    bcircle(p.pos, 0.95, p.dead ? '#555' : COL[p.kind], p.user ? '#fff' : 'rgba(0,0,0,.6)', p.user ? 3 : 2.5);
+    text(p.pos, p.id, '#fff', Math.round(s*0.65), 0, 0.95);
+    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(s*1.6), 0, 0.95);
+    const lab = [p.res.light > t ? `光↓${Math.ceil(p.res.light - t)}` : '', p.res.dark > t ? `闇↓${Math.ceil(p.res.dark - t)}` : ''].filter(Boolean).join(' ');
+    if (lab) text(p.pos, lab, p.res.light > t ? '#ffe27a' : '#d0a8ff', Math.round(s*0.55), -s*1.55, 0.95);
+  });
+  compass(s);
+}
+function compass(s){
+  const cx = ov.width - s*2.6, cy = s*2.6, r = s*1.6, n = rot({x:0,y:-1}, -cam);
+  octx.strokeStyle = 'rgba(255,255,255,.35)'; octx.lineWidth = 1.5; octx.beginPath(); octx.arc(cx, cy, r, 0, Math.PI*2); octx.stroke();
+  octx.strokeStyle = '#ff6b6b'; octx.lineWidth = 3; octx.beginPath(); octx.moveTo(cx, cy); octx.lineTo(cx + n.x*r*0.85, cy + n.y*r*0.85); octx.stroke();
+  octx.fillStyle = '#ff9b9b'; octx.font = `700 ${Math.round(s*0.8)}px sans-serif`; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+  octx.fillText('N', cx + n.x*(r+s*0.7), cy + n.y*(r+s*0.7));
+  if (pitch > 0.5){ octx.fillStyle = 'rgba(255,255,255,.6)'; octx.font = `600 ${Math.round(s*0.6)}px sans-serif`; octx.fillText(`傾き ${Math.round(pitch)}°`, cx, cy + r + s*0.9); }
+}
+function updateUI(){
+  { const names = {w:'W',a:'A',s:'S',d:'D',arrowup:'↑',arrowdown:'↓',arrowleft:'←',arrowright:'→'};
+    const on = Object.keys(keys).filter(k => keys[k]).map(k => names[k] || k);
+    if (pad.mx || pad.my) on.push(`左スティック(${pad.mx.toFixed(1)}, ${pad.my.toFixed(1)})`);
+    if (pad.rx || pad.ry) on.push(`右スティック(${pad.rx.toFixed(1)}, ${pad.ry.toFixed(1)})`);
+    const el = $('inState'); const txt = '入力中：' + (on.length ? on.join(' ') : 'なし') + (moveSrc && S && S.running ? `　（いま${moveSrc}で移動中）` : '');
+    if (el.textContent !== txt) el.textContent = txt; }
+  if (!S) return;
+  const c = CASTS.find(c => S.t >= c.s && S.t < c.e);
+  $('castName').textContent = c ? c.n : '—';
+  $('castFill').style.width = c ? `${(S.t-c.s)/(c.e-c.s)*100}%` : '0';
+  $('timer').textContent = `経過 ${Math.max(0,S.t).toFixed(1)} 秒`;
+  renderParty();
+}
+function useSprint(){}
+
+let last = performance.now(), uiTick = 0;
+// 視点リセット：回転を開始時の向きに、傾きを0（真上）に戻す
+let camHome = 0;
+{ const _start = start; start = function(){ _start(); camHome = cam; }; }
+$('viewReset').onclick = () => { cam = camHome; pitch = 0; if ($('viewReset').blur) $('viewReset').blur(); };
+// 設定の保存：ロール・速度・チェックなど、選んだ設定をこのブラウザに保存して次回も復元する
+{
+  const KEY = 'fru-sim:' + document.title + ':';
+  const ctrls = [...document.querySelectorAll('select[id], input[type=checkbox][id], input[type=range][id]')];
+  ctrls.forEach(el => {
+    try {
+      const v = localStorage.getItem(KEY + el.id);
+      if (v !== null){
+        if (el.type === 'checkbox') el.checked = v === '1';
+        else if (el.tagName !== 'SELECT' || [...el.options].some(o => o.value === v)) el.value = v;
+        if (typeof el.onchange === 'function') { try { el.onchange(); } catch (e) {} }
+      }
+    } catch (e) {}
+    el.addEventListener('change', () => { try { localStorage.setItem(KEY + el.id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value); } catch (e) {} });
+  });
+}
+// ---------- ゲームパッド ----------
+const pad = {mx:0, my:0, rx:0, ry:0, prev:[], name:''};
+const DZ = 0.3;
+const dz = v => Math.abs(v) < DZ ? 0 : (v - Math.sign(v)*DZ)/(1-DZ);
+function readPad(){
+  let gp = null;
+  try {
+    const list = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(g => g && g.connected);
+    // 標準配置のパッドを優先（ハンコン・仮想デバイス等を誤って拾わない）
+    gp = list.find(g => g.mapping === 'standard') || list[0] || null;
+  } catch(e){}
+  if (!gp){ if (pad.name){ pad.name = ''; pad.active = false; $('padState').textContent = 'パッド：未接続（ボタンを押すと認識されます）'; } pad.mx = pad.my = pad.rx = pad.ry = 0; return; }
+  const ax = gp.axes || [], bt = (gp.buttons || []).map(b => b && (b.pressed || b.value > 0.5));
+  if (pad.name !== gp.id){
+    pad.name = gp.id; pad.active = false; pad.prev = bt;
+    pad.base = ax.map(v => Math.abs(v) > 0.5 ? v : 0); // 最初から倒れっぱなしの軸は基準として差し引く
+    $('padState').textContent = 'パッド：認識（' + gp.id.replace(/\s*\(.*$/,'').slice(0,30) + '）— どれかボタンを押すと有効';
+  }
+  // ボタンを一度押すまではスティック入力を無視（勝手に動くのを防ぐ）
+  if (!pad.active){
+    if (bt.some(Boolean)){ pad.active = true; pad.prev = []; $('padState').textContent = 'パッド：有効（' + gp.id.replace(/\s*\(.*$/,'').slice(0,30) + '）'; }
+    else { pad.mx = pad.my = pad.rx = pad.ry = 0; pad.prev = bt; return; }
+  }
+  const std = gp.mapping === 'standard';
+  const axv = i => dz((ax[i] || 0) - ((pad.base && pad.base[i]) || 0));
+  let mx = axv(0), my = axv(1);
+  if (std){ if (bt[14]) mx -= 1; if (bt[15]) mx += 1; if (bt[12]) my -= 1; if (bt[13]) my += 1; }
+  pad.mx = Math.max(-1, Math.min(1, mx)); pad.my = Math.max(-1, Math.min(1, my));
+  // 標準配置でないパッドはトリガーが右スティック扱いになり勝手に回るので、右スティックは無効
+  pad.rx = std ? axv(2) : 0; pad.ry = std ? axv(3) : 0;
+  const edge = i => bt[i] && !pad.prev[i];
+  if (edge(9) && S && S.running) togglePause();
+  if (edge(1)) useSprint();
+  if (edge(0)){ const ov2 = $('overlay'); if (!ov2.hidden){ const b = $('go') || $('again'); if (b) b.click(); } }
+  pad.prev = bt;
+}
+window.addEventListener('gamepadconnected', readPad);
+window.addEventListener('gamepaddisconnected', readPad);
+function loop(now){
+  let dt = Math.min(0.05, (now - last)/1000); last = now;
+  readPad();
+  cam += pad.rx*150*dt;
+  pitch = Math.max(0, Math.min(90, pitch - pad.ry*70*dt));
+  if (keys.arrowleft) cam -= 120*dt;
+  if (keys.arrowright) cam += 120*dt;
+  if (keys.arrowup) pitch = Math.min(90, pitch + 60*dt);
+  if (keys.arrowdown) pitch = Math.max(0, pitch - 60*dt);
+  cam = mod(cam, 360);
+  if (S && S.running && !S.paused){
+    dt *= parseFloat($('speed').value);
+    const sub = 4;
+    for (let i=0;i<sub && S.running;i++) step(dt/sub);
+  }
+  draw();
+  if ((uiTick = (uiTick+1)%4) === 0) updateUI();
+  requestAnimationFrame(loop);
+}
+
+// ---------- input ----------
+// e.code で判定（日本語入力ON・Shift・キー配列に左右されない）
+const CODE = {KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', ArrowUp:'arrowup', ArrowDown:'arrowdown', ArrowLeft:'arrowleft', ArrowRight:'arrowright'};
+const KEYN = {w:'w', a:'a', s:'s', d:'d', 'ｗ':'w', 'ａ':'a', 'ｓ':'s', 'ｄ':'d', arrowup:'arrowup', arrowdown:'arrowdown', arrowleft:'arrowleft', arrowright:'arrowright'};
+const OPP = {w:'s', s:'w', a:'d', d:'a', arrowup:'arrowdown', arrowdown:'arrowup', arrowleft:'arrowright', arrowright:'arrowleft'};
+const clearKeys = () => Object.keys(keys).forEach(k => keys[k] = false);
+// キーを離した通知が届かなかったときの保険：押しっぱなしの間はOSのキーリピートでkeydownが続くので、
+// 1.1秒以上どの移動キーのkeydownも来なければ「もう離している」とみなして解除する
+let lastKeyAt = 0;
+let imeSeen = 0;
+let moveSrc = '';
+const KEY_WATCHDOG_MS = 1100;
+window.addEventListener('keydown', e => {
+  // 日本語入力ON（IME）を検出したら警告を出す
+  if (e.key === 'Process' || e.keyCode === 229 || e.isComposing){ imeSeen = performance.now(); const w = $('imeWarn'); if (w) w.style.display = 'block'; }
+  else if (CODE[e.code] && imeSeen && performance.now() - imeSeen > 3000){ const w = $('imeWarn'); if (w) w.style.display = 'none'; imeSeen = 0; }
+  const tag = (e.target && e.target.tagName) || '';
+  // 設定の選択欄にフォーカスがあっても、移動キーで設定が切り替わらないようにする
+  if ((tag === 'SELECT' || tag === 'BUTTON') && (CODE[e.code] || e.code === 'Space')){ e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Meta' || e.key === 'Alt' || e.ctrlKey) { clearKeys(); return; }
+  const k = CODE[e.code];
+  if (e.code === 'Escape'){ clearKeys(); return; }
+  // 反対方向のキーは「後から押したほうを優先」：離した通知が抜けて残ったキーもここで消える
+  if (k){ if (!e.repeat && OPP[k]) keys[OPP[k]] = false; keys[k] = true; lastKeyAt = performance.now(); e.preventDefault(); }
+  if (e.code === 'Space' && S && S.running){ e.preventDefault(); togglePause(); }
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) useSprint();
+}, true);
+const onUp = e => { const k = CODE[e.code] || KEYN[(e.key || '').toLowerCase()]; if (k) keys[k] = false; if (e.key === 'Meta') clearKeys(); };
+window.addEventListener('keyup', onUp, true);
+document.addEventListener('keyup', onUp, true);
+window.addEventListener('blur', clearKeys);
+window.addEventListener('pagehide', clearKeys);
+document.addEventListener('contextmenu', clearKeys);
+document.addEventListener('visibilitychange', clearKeys);
+window.addEventListener('pointerdown', clearKeys);
+document.addEventListener('focusin', e => { if (e.target && /SELECT|INPUT|BUTTON/.test(e.target.tagName)) clearKeys(); });
+window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = false));
+
+// 右ドラッグで視点操作（左右＝回転、上下＝傾き）
+{
+  const stage = document.getElementById('cv').parentElement || {addEventListener(){}, style:{}};
+  let drag = null;
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+  stage.addEventListener('pointerdown', e => {
+    if (e.button !== 2) return;
+    e.preventDefault(); drag = {x:e.clientX, y:e.clientY, id:e.pointerId};
+    try { stage.setPointerCapture(e.pointerId); } catch(_){}
+    stage.style.cursor = 'grabbing';
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    cam = ((cam + dx*0.35) % 360 + 360) % 360;
+    pitch = Math.max(0, Math.min(90, pitch - dy*0.3));
+  });
+  const end = e => { if (drag && (!e || e.pointerId === drag.id)){ drag = null; stage.style.cursor = ''; } };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+  window.addEventListener('blur', () => end());
+}
+function togglePause(){ if (!S || !S.running) return; S.paused = !S.paused; $('pause').textContent = S.paused ? '再開' : '一時停止'; }
+$('start').onclick = start;
+document.querySelectorAll('select').forEach(el => el.addEventListener('change', () => el.blur()));
+$('pause').onclick = togglePause;
+$('hint').onchange = renderParty;
+
+// test hook
+window.__p5 = { setup, step, target, get S(){ return S; } };
+
+showIntro();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
