@@ -47,6 +47,7 @@
     <label class="chk"><input type="checkbox" id="hint">ヒント</label>
     <button class="primary" id="start">スタート</button>
     <button id="pause">停止</button>
+    <button id="camReset">北を上に</button>
   </div>
 </header>
 <div id="wrap">
@@ -297,7 +298,7 @@ function showResult(ok, reasons){
 function showIntro(){
   const ov = $('overlay');
   ov.innerHTML = `<div class="card"><h2>光塵の剣 練習（スマホ版）</h2>
-    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。上の「拡大」で、自分を中心に拡大して表示できます。指を置いたまま動かすと、その位置を追いかけます。<br>
+    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。上の「拡大」で、自分を中心に拡大して表示できます。指を置いたまま動かすと、その位置を追いかけます。<b>ダブルタップしてそのまま左右にドラッグ</b>すると視点が回転します（「北を上に」で戻る）。<br>
     6本の直線エクサ（光と闇）が3組で順に進みます。範囲が通り過ぎた所（交点）へ駆け込んで避け、最後のアク・モーンはボスを見て左にMT組、右にST組で頭割り。
     <button class="primary" id="go">スタート</button></div>`;
   ov.hidden = false;
@@ -352,8 +353,10 @@ function camC(){
   return me && zoomLv() > 1 ? me.pos : {x:0, y:0};
 }
 function sc(){ return cv.width/(2*R + 2)*zoomLv(); }
-function toS(p){ const s = sc(), c = camC(); return {x: cv.width/2 + (p.x - c.x)*s, y: cv.height/2 + (p.y - c.y)*s}; }
-function fromS(x, y){ const s = sc(), c = camC(); return {x: c.x + (x - cv.width/2)/s, y: c.y + (y - cv.height/2)/s}; }
+// 回転：cam＝画面の上が向いている方角（北=0、時計回り）
+function rotP(p, deg){ const r = deg*Math.PI/180, cs = Math.cos(r), sn = Math.sin(r); return {x: p.x*cs - p.y*sn, y: p.x*sn + p.y*cs}; }
+function toS(p){ const s = sc(), c = camC(), q = rotP(sub(p, c), -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
+function fromS(x, y){ const s = sc(), c = camC(), q = rotP({x:(x - cv.width/2)/s, y:(y - cv.height/2)/s}, cam); return add(c, q); }
 function circle(p, r, fill, stroke, lw, dash){
   const q = toS(p), s = sc();
   ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
@@ -405,7 +408,7 @@ function draw(){
     text(P(fb.lockF + 90, 3.2), 'MT組', '#cfe2ff', s*0.65); text(P(fb.lockF - 90, 3.2), 'ST組', '#ffd0d0', s*0.65);
   }
   // ボス
-  { const f = S.face, gap = 34, a0 = (f + 180 + gap/2 - 90)*Math.PI/180, a1 = (f + 180 - gap/2 - 90 + 360)*Math.PI/180;
+  { const f = S.face, gap = 34, a0 = (f + 180 + gap/2 - 90 - cam)*Math.PI/180, a1 = (f + 180 - gap/2 - 90 + 360 - cam)*Math.PI/180;
     ctx.strokeStyle = 'rgba(230,40,40,.9)'; ctx.lineWidth = s*0.35; ctx.beginPath(); ctx.arc(c.x, c.y, BOSS_R*s, a0, a1); ctx.stroke();
     poly([P(f, BOSS_R + 1.1), P(f - 7, BOSS_R + 0.1), P(f + 7, BOSS_R + 0.1)], 'rgba(230,40,40,.95)');
     circle({x:0,y:0}, 1.5, '#4a2c3f', '#ff9ad0', 2.5); text({x:0,y:0}, 'ボス', '#ffe0f0', s*0.55);
@@ -422,6 +425,13 @@ function draw(){
     if (p.dead) text(p.pos, '✖', '#ff4040', s*1.5);
   });
 }
+function compassDraw(){
+  const s = sc()/zoomLv(), cx = cv.width - s*2.4, cy = s*2.4, r = s*1.5, n = rotP({x:0, y:-1}, -cam);
+  ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.5*dpr; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3*dpr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + n.x*r*0.85, cy + n.y*r*0.85); ctx.stroke();
+  ctx.fillStyle = '#ff9b9b'; ctx.font = `700 ${Math.round(s*0.9)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('N', cx + n.x*(r + s*0.7), cy + n.y*(r + s*0.7));
+}
 function updateUI(){
   if (!S) return;
   const fb = S.fb, t = S.t;
@@ -435,8 +445,10 @@ function updateUI(){
 }
 
 // ---------- 入力：タップ／ドラッグで目的地 ----------
-let touching = false;
-function setDest(ev){
+// タップ／ドラッグ＝その場所へ移動（指を置いたまま動かすと追いかける）
+// ダブルタップしてそのままドラッグ＝視点の回転（左右になぞる）
+let drag = null, lastUp = {t:0, x:0, y:0};
+function destFrom(ev){
   if (!S || !S.running) return;
   const me = S.players.find(p => p.user); if (!me) return;
   const r = cv.getBoundingClientRect();
@@ -444,9 +456,24 @@ function setDest(ev){
   if (len(q) > R - 0.6) q = mul(norm(q), R - 0.6);
   me.dest = q;
 }
-cv.addEventListener('pointerdown', e => { e.preventDefault(); touching = true; cv.setPointerCapture && cv.setPointerCapture(e.pointerId); setDest(e); });
-cv.addEventListener('pointermove', e => { if (touching){ e.preventDefault(); setDest(e); } });
-['pointerup','pointercancel'].forEach(n => cv.addEventListener(n, () => touching = false));
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+  const dbl = performance.now() - lastUp.t < 320 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 45;
+  drag = {mode: dbl ? 'rot' : 'move', x:e.clientX, cam0:cam};
+  if (!dbl) destFrom(e);
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return; e.preventDefault();
+  if (drag.mode === 'rot') cam = mod(drag.cam0 + (e.clientX - drag.x)*0.45, 360);
+  else destFrom(e);
+});
+cv.addEventListener('pointerup', e => {
+  if (drag && drag.mode === 'move') lastUp = {t: performance.now(), x: e.clientX, y: e.clientY};
+  else lastUp = {t:0, x:0, y:0};
+  drag = null;
+});
+cv.addEventListener('pointercancel', () => drag = null);
+$('camReset').onclick = () => { cam = 0; };
 $('start').onclick = start;
 $('pause').onclick = () => { if (!S || S.over) return; S.paused = !S.paused; $('pause').textContent = S.paused ? '再開' : '停止'; };
 // 設定の保存
@@ -465,7 +492,7 @@ function loop(now){
     const sp = +$('speed').value || 1, n = 3;
     for (let i=0;i<n;i++){ step(dt*sp/n); if (S.over) break; }
   }
-  draw(); updateUI();
+  draw(); compassDraw(); updateUI();
   requestAnimationFrame(loop);
 }
 resize(); showIntro(); requestAnimationFrame(loop);
