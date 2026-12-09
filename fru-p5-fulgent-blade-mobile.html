@@ -41,6 +41,7 @@
       <option value="none">観戦</option>
     </select>
     <select id="zoom"><option value="1">全体</option><option value="1.5">拡大1.5×</option><option value="2" selected>拡大2×</option><option value="2.5">拡大2.5×</option></select>
+    <select id="dodge"><option value="nuke">ぬけまる式</option><option value="tri">3回移動</option></select>
     <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option></select>
     <label class="chk"><input type="checkbox" id="tele" checked>予兆</label>
     <label class="chk"><input type="checkbox" id="hint">ヒント</label>
@@ -69,7 +70,7 @@ const PR_T = [41.2, 158.2];              // パラダイスリゲインド 詠�
 const PS_T = [72.6, 184.4];              // 星霊の剣 1回目
 const BOX_T = 106.9, END_T = 241;
 // 光塵の剣：6本の直線エクサフレア（中心Oから距離10の8角形の6辺、Oは場の中心から6.4ずれる）
-const EXA_R = 10, EXA_W = 5, EXA_N = 8, EXA_OFF = 6.4, EXA_I = 1.8;
+const EXA_R = 10, EXA_W = 5, EXA_N = 8, EXA_OUT = 4, EXA_OFF = 6.4, EXA_I = 2.0;
 const FB_RAID = 6.0, FB_W0 = 17.2, FB_AKH = 33.0;
 const AKH_R = 4;
 // パラダイスリゲインド
@@ -102,9 +103,15 @@ const GRID = [];
 for (let x=-19; x<=19; x+=1) for (let y=-19; y<=19; y+=1) if (Math.hypot(x,y) <= 18.6) GRID.push({x,y});
 
 // ---------- セットアップ ----------
+// 避け方の位置（基準形の座標。O＝基準点は西(-6.4,0)）。1組目→2組目→3組目の順に、各爆発の直後に移動
+// 位置は「その間に来る範囲から1y以上離れる」条件で計算したもの
+const DODGE = {
+  nuke: {name:'ぬけまる式（下がる→交点 ×3）', pts:[[-6,1.5],[-6,1.5],[-6.5,-1.5],[-5,-1],[-8,0],[-7.5,-1],[-6,1.5]], after:[0,1,2,3,4,5]},
+  tri:  {name:'3回移動（交点＋三角安置）',   pts:[[-5,1.5],[-5,-3],[-9,-1],[-6,1.5]],                         after:[1,3,5]}
+};
 function makeFB(tb){
-  // 基準形：1組目＝法線0°・315°、2組目＝270°・225°、3組目＝180°・135°、Oは270°方向へ6.4
-  const rho = pick([0,45,90,135,180,225,270,315]), m = pick([1,-1]);
+  // 基準形：1組目＝法線0°・315°、2組目＝270°・225°、3組目＝180°・135°、基準点Oは270°方向へ6.4（東西南北のどれか＋左右反転で8通り）
+  const rho = pick([0,90,180,270]), m = pick([1,-1]);
   const tr = a => mod(rho + m*a, 360);
   const lines = [];
   [[0,315],[270,225],[180,135]].forEach((pr, j) => {
@@ -113,9 +120,28 @@ function makeFB(tb){
   });
   const oDir = tr(270), O = P(oDir, EXA_OFF);
   const W0 = tb + FB_W0, waves = [];
-  lines.forEach((l, li) => { for (let k=0;k<EXA_N;k++) waves.push({t: W0 + (2*l.pair + k)*EXA_I, li, k}); });
+  // 各線から2本：内側（基準点へ向かう）と外側（外へ向かう、属性は逆）
+  lines.forEach((l, li) => {
+    for (let k=0;k<EXA_N;k++) waves.push({t: W0 + (2*l.pair + k)*EXA_I, li, k, out:false, el:l.el});
+    for (let k=0;k<EXA_OUT;k++) waves.push({t: W0 + (2*l.pair + k)*EXA_I, li, k, out:true, el: l.el === 'light' ? 'dark' : 'light'});
+  });
   waves.sort((a,b) => a.t - b.t);
-  return {tb, lines, oDir, O, W0, waves, akhCast: W0 + 8*EXA_I, akh: tb + FB_AKH, end: W0 + (4 + EXA_N - 1)*EXA_I + 0.6, wait: P(oDir, 9.5), lockF: null};
+  const tp = q => { const r = Math.hypot(q[0], q[1]); return P(tr(angOf({x:q[0], y:q[1]})), r); };
+  const dodge = {};
+  Object.entries(DODGE).forEach(([k, d]) => dodge[k] = {pts: d.pts.map(tp), times: d.after.map(j => W0 + j*EXA_I + 0.15)});
+  const akh = W0 + 8*EXA_I;
+  return {tb, lines, oDir, O, W0, waves, dodge, akhCast: akh - 4, akh, lastMove: W0 + 5*EXA_I + 0.15, akhGo: W0 + 6*EXA_I + 0.15, end: W0 + (4 + EXA_N - 1)*EXA_I + 0.6, wait: P(oDir, 9.5), lockF: null};
+}
+function dodgePoint(fb, t){
+  const d = fb.dodge[($('dodge') && $('dodge').value) || 'nuke'] || fb.dodge.nuke;
+  let i = 0; while (i < d.times.length && t >= d.times[i]) i++;
+  return d.pts[i];
+}
+function dodgeNext(fb, t){
+  // 次に移動する時刻（それまでに来る範囲だけ確認すればよい）
+  const d = fb.dodge[($('dodge') && $('dodge').value) || 'nuke'] || fb.dodge.nuke;
+  const nx = d.times.find(x => x > t);
+  return nx === undefined ? t + 2.3 : Math.min(t + 2.3, nx - 0.1);
 }
 const byId = id => S.players.find(p => p.id === id);
 function fail(reasons, deadIds){
@@ -126,14 +152,15 @@ function fail(reasons, deadIds){
   showResult(false, reasons);
   return true;
 }
+function bandRange(w){ return w.out ? [EXA_R + EXA_W*w.k, EXA_R + EXA_W*(w.k+1)] : [EXA_R - EXA_W*(w.k+1), EXA_R - EXA_W*w.k]; }
 function bandHit(fb, w, pos, margin){
-  const l = fb.lines[w.li], s = dot(sub(pos, fb.O), vec(l.n)), m = margin || 0;
-  return s >= EXA_R - EXA_W*(w.k+1) - m && s <= EXA_R - EXA_W*w.k + m;
+  const l = fb.lines[w.li], s = dot(sub(pos, fb.O), vec(l.n)), m = margin || 0, [lo, hi] = bandRange(w);
+  return s >= lo - m && s <= hi + m;
 }
 function exaHit(fb, w){
   S.fx.push({type:'band', fb, w, until:S.t + 0.6});
   const hit = S.players.filter(p => bandHit(fb, w, p.pos));
-  fail(hit.map(p => `${p.id}が${EL[fb.lines[w.li].el]}の直線エクサに当たった`), hit.map(p => p.id));
+  fail(hit.map(p => `${p.id}が${EL[w.el]}の直線エクサに当たった`), hit.map(p => p.id));
 }
 function akhMorn(fb){
   if (fb.lockF === null) fb.lockF = angOf(byId('MT').pos);
@@ -171,17 +198,21 @@ function akhCenters(fb, f){
   return fb.akhC;
 }
 function fbAnchor(p, fb, t){
-  if (t >= fb.akhCast - 3 && t < fb.akh + 0.4){
+  if (t >= fb.akhGo && t < fb.akh + 0.4){
     const f = fb.lockF ?? fb.oDir;
-    if (fb.lockF === null && p.id === 'MT') return P(f, 7.5);          // MTはボスの正面でボスの向きを固定させる
     const c = akhCenters(fb, f);
     return add(LP[p.id] === 'L' ? c.L : c.R, jitter(p, 0.9));
   }
-  return add(fb.wait, jitter(p, 1.6));
+  return add(dodgePoint(fb, t), jitter(p, 0.6));
 }
 function fbTarget(p, fb, t){
   const anchor = fbAnchor(p, fb, t);
   if (t < fb.W0 - 3.5) return anchor;
+  // 決まった避け方の位置が安全ならそのまま向かう（危ないときだけ安全な所を探す）
+  { const inAkh = t >= fb.akhGo, hz = inAkh ? t + 2.3 : dodgeNext(fb, t);
+    const d = dist(p.pos, anchor), ta = t + d/SPD + 0.05, up = fb.waves.filter(w => w.t > t && w.t <= hz);
+    const ok = up.every(w => w.t <= ta ? !bandHit(fb, w, add(p.pos, mul(sub(anchor, p.pos), Math.min(1, (w.t - t)*SPD/Math.max(d, 1e-6)))), 0.3) : !bandHit(fb, w, anchor, 0.3));
+    if (ok){ p.plan = {fb, at:t, pos:anchor}; return anchor; } }
   if (p.plan && p.plan.fb === fb && t - p.plan.at < 0.2) return p.plan.pos;
   const H = 3.6, up = fb.waves.filter(w => w.t > t && w.t <= t + H);
   let best = null, bestScore = 1e9;
@@ -215,10 +246,10 @@ function moveBot(p, tgt, dt){
   p.pos = l <= sp ? {...tgt} : add(p.pos, mul(d, sp/l));
 }
 const ELC = {light:'255,226,120', dark:'176,110,255'};
-function bandPoly(fb, li, k){
+function bandPoly(fb, li, k, out){
   // 帯（法線方向にs∈[lo,hi]、線方向に±40）
   const l = fb.lines[li], n = vec(l.n), tg = vec(l.n + 90);
-  const lo = EXA_R - EXA_W*(k+1), hi = EXA_R - EXA_W*k;
+  const [lo, hi] = bandRange({k, out});
   const c = a => add(fb.O, mul(n, a));
   return [add(c(lo), mul(tg, 40)), add(c(hi), mul(tg, 40)), add(c(hi), mul(tg, -40)), add(c(lo), mul(tg, -40))];
 }
@@ -228,7 +259,7 @@ function drawFB(fb, t){
     // 6本の線
     fb.lines.forEach((l, li) => {
       const n = vec(l.n), tg = vec(l.n + 90), c = add(fb.O, mul(n, EXA_R));
-      const doneK = fb.waves.filter(w => w.li === li && w.t <= t).length;
+      const doneK = fb.waves.filter(w => w.li === li && !w.out && w.t <= t).length;
       if (doneK >= EXA_N) return;
       line(add(c, mul(tg, 40)), add(c, mul(tg, -40)), `rgba(${ELC[l.el]},${doneK ? 0.25 : 0.85})`, doneK ? 1.5 : 3);
     });
@@ -238,6 +269,7 @@ function drawFB(fb, t){
       if (t >= st - 2.5 && t < st){
         const k = (t - (st - 2.5))/2.5;
         poly(bandPoly(fb, li, 0), `rgba(${ELC[l.el]},${0.10 + 0.18*k})`, `rgba(${ELC[l.el]},.6)`, 1.5);
+        poly(bandPoly(fb, li, 0, true), `rgba(${ELC[l.el === 'light' ? 'dark' : 'light']},${0.06 + 0.12*k})`, null);
         const n = vec(l.n), tg = vec(l.n + 90);
         for (let j=-4;j<=4;j++){
           const base = add(fb.O, add(mul(n, EXA_R - 1.2), mul(tg, j*4.5))), tip = add(base, mul(n, -2.6));
@@ -248,7 +280,7 @@ function drawFB(fb, t){
       }
     });
     // 予兆表示ONのとき：次の帯を薄く
-    if ($('tele').checked) fb.waves.forEach(w => { if (w.k > 0 && w.t > t && w.t - t < 0.9) poly(bandPoly(fb, w.li, w.k), `rgba(${ELC[fb.lines[w.li].el]},${0.16*(1 - (w.t - t)/0.9)})`, null); });
+    if ($('tele').checked) fb.waves.forEach(w => { if (w.k > 0 && w.t > t && w.t - t < 0.9) poly(bandPoly(fb, w.li, w.k, w.out), `rgba(${ELC[w.el]},${0.16*(1 - (w.t - t)/0.9)})`, null); });
   });
 }
 
@@ -366,7 +398,7 @@ function draw(){
   drawFB(fb, t);
   S.fx.forEach(f => {
     const k = Math.max(0, (f.until - t)/0.7);
-    if (f.type === 'band'){ const el = f.fb.lines[f.w.li].el; clipArena(() => poly(bandPoly(f.fb, f.w.li, f.w.k), `rgba(${ELC[el]},${0.55*k})`, `rgba(255,255,255,${0.5*k})`, 1.5)); return; }
+    if (f.type === 'band'){ const el = f.w.el; clipArena(() => poly(bandPoly(f.fb, f.w.li, f.w.k, f.w.out), `rgba(${ELC[el]},${0.55*k})`, `rgba(255,255,255,${0.5*k})`, 1.5)); return; }
     circle(f.pos, f.r, `rgba(255,140,200,${0.3*k})`, `rgba(255,140,200,${0.9*k})`, 2);
   });
   if (t >= fb.akhCast && t < fb.akh && fb.lockF !== null && $('tele').checked){
@@ -399,7 +431,7 @@ function updateUI(){
   $('castFill').style.width = cst ? `${(t - cst.s)/(cst.e - cst.s)*100}%` : '0';
   $('timer').textContent = `${Math.max(0,t).toFixed(1)}秒`;
   const me = S.players.find(p => p.user);
-  $('hintTxt').textContent = !me ? '' : (t < fb.akhCast - 3 ? '予兆（矢印）を見て、範囲が通り過ぎた所へ駆け込む' : `アク・モーン：${LP[me.id] === 'L' ? 'MT組（ボスを見て左）' : 'ST組（ボスを見て右）'}で頭割り`);
+  $('hintTxt').textContent = !me ? '' : (t < fb.akhGo ? `${DODGE[$('dodge').value].name}：${$('dodge').value === 'tri' ? '基準点に届いたら交点へ。同時に次の組と反対側（三角安置）' : '1回目の範囲のあと少し下がり、2回目の範囲を見たら交点へ'}` : `アク・モーン：${LP[me.id] === 'L' ? 'MT組（ボスを見て左）' : 'ST組（ボスを見て右）'}で頭割り`);
 }
 
 // ---------- 入力：タップ／ドラッグで目的地 ----------
