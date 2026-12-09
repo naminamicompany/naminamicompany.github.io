@@ -298,7 +298,7 @@ function showResult(ok, reasons){
 function showIntro(){
   const ov = $('overlay');
   ov.innerHTML = `<div class="card"><h2>光塵の剣 練習（スマホ版）</h2>
-    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。上の「拡大」で、自分を中心に拡大して表示できます。指を置いたまま動かすと、その位置を追いかけます。<b>ダブルタップしてそのまま左右にドラッグ</b>すると視点が回転します（「北を上に」で戻る）。<br>
+    行きたい場所を<b>タップ</b>すると自分のキャラがそこへ歩きます。上の「拡大」で、自分を中心に拡大して表示できます。指を置いたまま動かすと、その位置を追いかけます。<b>2本指でひねる</b>と視点が回転します（「北を上に」で戻る）。<br>
     6本の直線エクサ（光と闇）が3組で順に進みます。範囲が通り過ぎた所（交点）へ駆け込んで避け、最後のアク・モーンはボスを見て左にMT組、右にST組で頭割り。
     <button class="primary" id="go">スタート</button></div>`;
   ov.hidden = false;
@@ -445,9 +445,10 @@ function updateUI(){
 }
 
 // ---------- 入力：タップ／ドラッグで目的地 ----------
-// タップ／ドラッグ＝その場所へ移動（指を置いたまま動かすと追いかける）
-// ダブルタップしてそのままドラッグ＝視点の回転（左右になぞる）
-let drag = null, lastUp = {t:0, x:0, y:0};
+// 1本指：タップ／ドラッグ＝その場所へ移動（指を置いたまま動かすと追いかける）
+// 2本指：ひねると視点が回転（フィールドが指と一緒に回る）
+const touches = new Map();
+let rot = null, prevDest;
 function destFrom(ev){
   if (!S || !S.running) return;
   const me = S.players.find(p => p.user); if (!me) return;
@@ -456,23 +457,29 @@ function destFrom(ev){
   if (len(q) > R - 0.6) q = mul(norm(q), R - 0.6);
   me.dest = q;
 }
+function twistAng(){ const [a, b] = [...touches.values()]; return Math.atan2(b.y - a.y, b.x - a.x)*180/Math.PI; }
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
-  const dbl = performance.now() - lastUp.t < 320 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 45;
-  drag = {mode: dbl ? 'rot' : 'move', x:e.clientX, cam0:cam};
-  if (!dbl) destFrom(e);
+  touches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  const me = S && S.players.find(p => p.user);
+  if (touches.size === 2){
+    rot = {a0: twistAng(), cam0: cam};
+    if (me && prevDest !== undefined) me.dest = prevDest;       // 1本目の指で動いた移動先を取り消す
+  } else if (touches.size === 1){
+    prevDest = me && me.dest ? {...me.dest} : undefined;
+    destFrom(e);
+  }
 });
 cv.addEventListener('pointermove', e => {
-  if (!drag) return; e.preventDefault();
-  if (drag.mode === 'rot') cam = mod(drag.cam0 + (e.clientX - drag.x)*0.45, 360);
-  else destFrom(e);
+  if (!touches.has(e.pointerId)) return; e.preventDefault();
+  touches.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (touches.size >= 2 && rot){ let d = twistAng() - rot.a0; cam = mod(rot.cam0 - d, 360); }
+  else if (touches.size === 1 && !rot) destFrom(e);
 });
-cv.addEventListener('pointerup', e => {
-  if (drag && drag.mode === 'move') lastUp = {t: performance.now(), x: e.clientX, y: e.clientY};
-  else lastUp = {t:0, x:0, y:0};
-  drag = null;
-});
-cv.addEventListener('pointercancel', () => drag = null);
+function endTouch(e){ touches.delete(e.pointerId); if (touches.size < 2 && rot){ if (touches.size === 0) rot = null; } if (touches.size === 0) rot = null; }
+cv.addEventListener('pointerup', endTouch);
+cv.addEventListener('pointercancel', endTouch);
+
 $('camReset').onclick = () => { cam = 0; };
 $('start').onclick = start;
 $('pause').onclick = () => { if (!S || S.over) return; S.paused = !S.paused; $('pause').textContent = S.paused ? '再開' : '停止'; };
