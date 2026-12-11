@@ -761,8 +761,12 @@ function draw(){
   ctx.fillStyle = '#0b1222'; ctx.fillRect(0,0,cv.width,cv.height);
   if (BG.complete && BG.naturalWidth){
     const k = (R*s)/BG_R;
-    ctx.save(); ctx.translate(cv.width/2, cv.height/2); ctx.beginPath(); ctx.arc(0, 0, (R+2)*s, 0, Math.PI*2); ctx.clip(); ctx.rotate(-cam*Math.PI/180); ctx.scale(k,k);
+    ctx.save(); { const o0 = toS({x:0, y:0}); ctx.translate(o0.x, o0.y); } ctx.beginPath(); ctx.arc(0, 0, (R+2)*s, 0, Math.PI*2); ctx.clip(); ctx.rotate(-cam*Math.PI/180); ctx.scale(k,k);
     ctx.drawImage(BG, -BG_C, -BG_C); ctx.restore();
+    // 中心線（南北・東西）
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = Math.max(1.5, s*0.08); ctx.setLineDash([s*0.6, s*0.4]);
+    [[0, 180], [90, 270]].forEach(([a1, a2]) => { const p1 = toS(P(a1, R)), p2 = toS(P(a2, R)); ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); });
+    ctx.restore();
   }
   circle({x:0,y:0}, R, null, '#7fc2ff', 4);
   [['A',0,'255,70,70',0],['1',45,'255,70,70',1],['B',90,'255,210,60',0],['2',135,'255,210,60',1],

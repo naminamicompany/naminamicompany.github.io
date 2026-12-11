@@ -877,8 +877,12 @@ function draw(){
   ctx.save();
   if (BG.complete && BG.naturalWidth){
     const k = (R*s)/BG_R;
-    ctx.save(); ctx.translate(cv.width/2, cv.height/2); ctx.beginPath(); ctx.arc(0, 0, (R+2)*s, 0, Math.PI*2); ctx.clip(); ctx.rotate(-cam*Math.PI/180); ctx.scale(k,k);
+    ctx.save(); { const o0 = toS({x:0, y:0}); ctx.translate(o0.x, o0.y); } ctx.beginPath(); ctx.arc(0, 0, (R+2)*s, 0, Math.PI*2); ctx.clip(); ctx.rotate(-cam*Math.PI/180); ctx.scale(k,k);
     ctx.drawImage(BG, -BG_C, -BG_C); ctx.restore();
+    // 中心線（南北・東西）
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = Math.max(1.5, s*0.08); ctx.setLineDash([s*0.6, s*0.4]);
+    [[0, 180], [90, 270]].forEach(([a1, a2]) => { const p1 = toS(P(a1, R)), p2 = toS(P(a2, R)); ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); });
+    ctx.restore();
   } else { const c = toS({x:0,y:0}); const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R*s);
     g.addColorStop(0, '#2a3f73'); g.addColorStop(.75, '#1a2a52'); g.addColorStop(1, '#3b6fb0');
     ctx.beginPath(); ctx.arc(c.x, c.y, R*s, 0, Math.PI*2); ctx.fillStyle = g; ctx.fill(); }
