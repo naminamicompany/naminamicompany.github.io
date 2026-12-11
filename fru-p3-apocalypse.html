@@ -611,10 +611,6 @@ function draw(){
     const k = (R*s)/BG_R;
     ctx.save(); ctx.translate(cv.width/2, cv.height/2); ctx.beginPath(); ctx.arc(0, 0, (R+2)*s, 0, Math.PI*2); ctx.clip(); ctx.rotate(-cam*Math.PI/180); ctx.scale(k,k);
     ctx.drawImage(BG, -BG_C, -BG_C); ctx.restore();
-    // 中心線（南北・東西）
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = Math.max(1.5, s*0.08); ctx.setLineDash([s*0.6, s*0.4]);
-    [[0, 180], [90, 270]].forEach(([a1, a2]) => { const p1 = toS(P(a1, R)), p2 = toS(P(a2, R)); ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); });
-    ctx.restore();
   } else circle({x:0,y:0}, R, '#1b1f5c', '#5a4a8a', 4);
   // waymarks
   // フィールドマーカー（野良主流：A北・B東・C南・D西／1北東・2南東・3南西・4北西）
