@@ -92,7 +92,7 @@
         <button id="pause">一時停止</button>
         <button id="viewReset" title="回転と傾きを開始時の状態に戻す">視点リセット</button>
       </div>
-      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
+      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／ホイールで拡大縮小／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">パッド：左スティック／十字キーで移動、右スティックで視点（左右＝回転、上下＝傾き）、Aでスタート・もう一度、STARTで一時停止
         <span id="padState" style="display:block;margin-top:2px">パッド：未接続（ボタンを押すと認識されます）</span>
         <span id="inState" style="display:block;margin-top:2px">入力中：なし</span><span style="display:block;opacity:.7">キーが残って勝手に動くときは Esc で解除</span>
@@ -579,10 +579,13 @@ function bcircle(p, r, fill, stroke, lw, lift){
   if (stroke){ octx.strokeStyle = stroke; octx.lineWidth = lw || 2; octx.stroke(); }
   return {x:q.x, y:q.y - up, f:q.f};
 }
-function sc(){ return cv.width/(2*R+2); }
+let ZOOM = 1, FOCUS = {x:0, y:0};               // フィールドの拡大（1＝元のサイズ）。拡大中は自キャラ寄りに表示
+function baseSc(){ return cv.width/(2*R+2); }
+function sc(){ return baseSc()*ZOOM; }
+function tsc(){ return baseSc()*Math.sqrt(ZOOM); }   // 文字の大きさ（拡大してもほどほど）
 let cam = 0; // 画面上方向が向いている方角（北=0、時計回り）
 function rot(p, deg){ const r = deg*Math.PI/180, c = Math.cos(r), sn = Math.sin(r); return {x: p.x*c - p.y*sn, y: p.x*sn + p.y*c}; }
-function toS(p){ const s = sc(), q = rot(p, -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
+function toS(p){ const s = sc(), q = rot(sub(p, FOCUS), -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
 function circle(p, r, fill, stroke, lw, dash){
   const q = toS(p), s = sc();
   ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
@@ -627,7 +630,8 @@ function drawFloorVec(s){
   ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI*2); ctx.strokeStyle = '#7f9cff'; ctx.lineWidth = Math.max(2, s*0.18); ctx.stroke();
 }
 function draw(){
-  const s = sc();
+  { const me = S && S.players && S.players.find(p => p.user); FOCUS = me && ZOOM > 1 ? mul(me.pos, 1 - 1/ZOOM) : {x:0, y:0}; }
+  const s = sc(), ts = tsc();
   applyTilt();
   ctx.clearRect(0,0,cv.width,cv.height);
   octx.clearRect(0,0,ov.width,ov.height);
@@ -646,15 +650,15 @@ function draw(){
     ctx.beginPath();
     if (sq) ctx.rect(q.x-h, q.y-h, h*2, h*2); else ctx.arc(q.x, q.y, h, 0, Math.PI*2);
     ctx.fill(); ctx.stroke(); ctx.restore();
-    text(p, l, '#fff', Math.round(s*1.3), 0, 1.2);
+    text(p, l, '#fff', Math.round(ts*1.3), 0, 1.2);
   });
   // 方位表示
-  { const cx = ov.width - s*2.6, cy = s*2.6, r = s*1.6, n = rot({x:0,y:-1}, -cam);
+  { const s = baseSc(), cx = ov.width - s*2.6, cy = s*2.6, r = s*1.6, n = rot({x:0,y:-1}, -cam);
     octx.strokeStyle = 'rgba(255,255,255,.35)'; octx.lineWidth = 1.5; octx.beginPath(); octx.arc(cx, cy, r, 0, Math.PI*2); octx.stroke();
     octx.strokeStyle = '#ff6b6b'; octx.lineWidth = 3; octx.beginPath(); octx.moveTo(cx, cy); octx.lineTo(cx + n.x*r*0.85, cy + n.y*r*0.85); octx.stroke();
-    octx.fillStyle = '#ff9b9b'; octx.font = `700 ${Math.round(s*0.8)}px sans-serif`; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+    octx.fillStyle = '#ff9b9b'; octx.font = `700 ${Math.round(ts*0.8)}px sans-serif`; octx.textAlign = 'center'; octx.textBaseline = 'middle';
     octx.fillText('N', cx + n.x*(r+s*0.7), cy + n.y*(r+s*0.7));
-    if (pitch > 0.5){ octx.fillStyle = 'rgba(255,255,255,.6)'; octx.font = `600 ${Math.round(s*0.6)}px sans-serif`; octx.fillText(`傾き ${Math.round(pitch)}°`, cx, cy + r + s*0.9); } }
+    if (pitch > 0.5){ octx.fillStyle = 'rgba(255,255,255,.6)'; octx.font = `600 ${Math.round(ts*0.6)}px sans-serif`; octx.fillText(`傾き ${Math.round(pitch)}°`, cx, cy + r + s*0.9); } }
   if (!S){ return; }
   const t = S.t;
   // telegraphs
@@ -755,7 +759,7 @@ function draw(){
   // boss
   circle(S.boss, 2.2, 'rgba(58,42,92,.5)', '#b18cff', 2);
   bcircle(S.boss, 2.2, '#3a2a5c', '#b18cff', 3);
-  text(S.boss, S.bossName || 'ボス', '#e3d6ff', Math.round(s*0.85), 0, 2.2);
+  text(S.boss, S.bossName || 'ボス', '#e3d6ff', Math.round(ts*0.85), 0, 2.2);
   // hint
   const me = S.players.find(p => p.user);
   if (me && $('hint').checked && S.running && !S.kb){
@@ -769,9 +773,9 @@ function draw(){
     const dead = p.dead || p.wall;
     circle(p.pos, 0.6, 'rgba(0,0,0,.35)');
     bcircle(p.pos, 0.95, dead ? '#555' : COL[p.kind], p.user ? '#fff' : 'rgba(0,0,0,.6)', p.user ? 3 : 1.5);
-    text(p.pos, p.id, '#fff', Math.round(s*0.7), 0, 0.95);
-    if (dead) text(p.pos, '✖', '#ff4040', Math.round(s*1.6), 0, 0.95);
-    if (t >= 0 && p.water && !p.resolved) text(p.pos, `水${Math.ceil(p.water - t)}`, '#7cc8ff', Math.round(s*0.65), -s*1.6, 0.95);
+    text(p.pos, p.id, '#fff', Math.round(ts*0.7), 0, 0.95);
+    if (dead) text(p.pos, '✖', '#ff4040', Math.round(ts*1.6), 0, 0.95);
+    if (t >= 0 && p.water && !p.resolved) text(p.pos, `水${Math.ceil(p.water - t)}`, '#7cc8ff', Math.round(ts*0.65), -s*1.6, 0.95);
   });
 }
 
@@ -794,7 +798,7 @@ let last = performance.now(), uiTick = 0;
 // 視点リセット：回転を開始時の向きに、傾きを0（真上）に戻す
 let camHome = 0;
 { const _start = start; start = function(){ _start(); camHome = cam; }; }
-$('viewReset').onclick = () => { cam = camHome; pitch = 0; if ($('viewReset').blur) $('viewReset').blur(); };
+$('viewReset').onclick = () => { cam = camHome; pitch = 0; ZOOM = 1; if ($('viewReset').blur) $('viewReset').blur(); };
 // 設定の保存：ロール・速度・チェックなど、選んだ設定をこのブラウザに保存して次回も復元する
 {
   const KEY = 'fru-sim:' + document.title + ':';
@@ -910,6 +914,8 @@ window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = f
   const stage = document.getElementById('cv').parentElement || {addEventListener(){}, style:{}};
   let drag = null;
   stage.addEventListener('contextmenu', e => e.preventDefault());
+  // ホイールでフィールドを拡大・縮小（元のサイズまで）
+  stage.addEventListener('wheel', e => { e.preventDefault(); ZOOM = Math.max(1, Math.min(2.5, ZOOM*Math.exp(-e.deltaY*0.001))); if (ZOOM < 1.02) ZOOM = 1; }, {passive:false});
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 2) return;
     e.preventDefault(); drag = {x:e.clientX, y:e.clientY, id:e.pointerId};

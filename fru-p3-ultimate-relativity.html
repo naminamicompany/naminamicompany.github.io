@@ -105,7 +105,7 @@
         <button id="pause">一時停止</button>
         <button id="viewReset" title="回転と傾きを開始時の状態に戻す">視点リセット</button>
       </div>
-      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
+      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／ホイールで拡大縮小／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">パッド：左スティック／十字キーで移動、右スティックで視点（左右＝回転、上下＝傾き）、Aでスタート・もう一度、STARTで一時停止
         <span id="padState" style="display:block;margin-top:2px">パッド：未接続（ボタンを押すと認識されます）</span>
         <span id="inState" style="display:block;margin-top:2px">入力中：なし</span><span style="display:block;opacity:.7">キーが残って勝手に動くときは Esc で解除</span>
@@ -572,10 +572,13 @@ function bcircle(p, r, fill, stroke, lw, lift){
   if (stroke){ octx.strokeStyle = stroke; octx.lineWidth = lw || 2; octx.stroke(); }
   return {x:q.x, y:q.y - up, f:q.f};
 }
-function sc(){ return cv.width/(2*R+2); }
+let ZOOM = 1, FOCUS = {x:0, y:0};               // フィールドの拡大（1＝元のサイズ）。拡大中は自キャラ寄りに表示
+function baseSc(){ return cv.width/(2*R+2); }
+function sc(){ return baseSc()*ZOOM; }
+function tsc(){ return baseSc()*Math.sqrt(ZOOM); }   // 文字の大きさ（拡大してもほどほど）
 let cam = 0;
 function rot(p, deg){ const r = deg*Math.PI/180, c = Math.cos(r), sn = Math.sin(r); return {x: p.x*c - p.y*sn, y: p.x*sn + p.y*c}; }
-function toS(p){ const s = sc(), q = rot(p, -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
+function toS(p){ const s = sc(), q = rot(sub(p, FOCUS), -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
 function circle(p, r, fill, stroke, lw, dash){
   const q = toS(p), s = sc();
   ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
@@ -758,7 +761,8 @@ function drawFloorVec(s){
   ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI*2); ctx.strokeStyle = '#7f9cff'; ctx.lineWidth = Math.max(2, s*0.18); ctx.stroke();
 }
 function draw(){
-  const s = sc();
+  { const me = S && S.players && S.players.find(p => p.user); FOCUS = me && ZOOM > 1 ? mul(me.pos, 1 - 1/ZOOM) : {x:0, y:0}; }
+  const s = sc(), ts = tsc();
   applyTilt();
   ctx.clearRect(0,0,cv.width,cv.height);
   octx.clearRect(0,0,ov.width,ov.height);
@@ -772,9 +776,9 @@ function draw(){
     ctx.fillStyle = `rgba(${c},.22)`; ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); if (sq) ctx.rect(q.x-h, q.y-h, h*2, h*2); else ctx.arc(q.x, q.y, h, 0, Math.PI*2);
     ctx.fill(); ctx.stroke(); ctx.restore();
-    text(p, l, '#fff', Math.round(s*1.2), 0, 1.1);
+    text(p, l, '#fff', Math.round(ts*1.2), 0, 1.1);
   });
-  if (!S){ compass(s); return; }
+  if (!S){ compass(baseSc()); return; }
   const t = S.t, tele = $('tele').checked;
   // 線（スピード）
   // 砂時計の線：処理開始（t=LINE_OFF_T）で0.5秒かけて消える
@@ -797,7 +801,7 @@ function draw(){
       ray(h.pos, angOf(sub(tg.pos, h.pos)), LASER_HW*2, 'rgba(255,90,90,.15)'); } });
   }
   // リターンの記録位置
-  Object.entries(S.recs).forEach(([id, c]) => { if (t < STUN_END){ circle(c, 0.8, 'rgba(180,196,255,.12)', 'rgba(180,196,255,.7)', 2, [3,3]); text(c, id, 'rgba(200,210,255,.8)', Math.round(s*0.45), 0, 0.2); } });
+  Object.entries(S.recs).forEach(([id, c]) => { if (t < STUN_END){ circle(c, 0.8, 'rgba(180,196,255,.12)', 'rgba(180,196,255,.7)', 2, [3,3]); text(c, id, 'rgba(200,210,255,.8)', Math.round(ts*0.45), 0, 0.2); } });
   // エフェクト
   S.fx.forEach(f => {
     const k = Math.max(0, (f.until - t)/0.9);
@@ -813,9 +817,9 @@ function draw(){
     // 回転方向の矢印：実機と同じく詠唱開始（レーザー5秒前）から。ヒントONなら最初から
     if (S.tethered && (t >= SET_T[h.type] - CAST_LEAD && t < laserEnd(h.type) || $('hint').checked)) rotArrow(h, s, h.dir > 0 ? '#ffd640' : '#50aaff');
     if (S.tethered) rotTele(h, s, col, t);
-    if (S.tethered && $('hint').checked) text(h.pos, REL_NAME[h.rel], '#fff', Math.round(s*0.5), s*1.6, 0.3);
+    if (S.tethered && $('hint').checked) text(h.pos, REL_NAME[h.rel], '#fff', Math.round(ts*0.5), s*1.6, 0.3);
   });
-  bcircle({x:0,y:0}, 1.6, '#3a2a5c', '#b18cff', 3); text({x:0,y:0}, 'ガイア', '#e3d6ff', Math.round(s*0.55), 0, 1.6);
+  bcircle({x:0,y:0}, 1.6, '#3a2a5c', '#b18cff', 3); text({x:0,y:0}, 'ガイア', '#e3d6ff', Math.round(ts*0.55), 0, 1.6);
   // ヒント
   const me = S.players.find(p => p.user);
   if (me && $('hint').checked && S.running){
@@ -832,17 +836,17 @@ function draw(){
     circle(p.pos, 0.6, 'rgba(0,0,0,.35)');
     facing(p, s);
     bcircle(p.pos, 0.95, p.dead ? '#555' : COL[p.kind], p.user ? '#fff' : 'rgba(0,0,0,.6)', p.user ? 3 : 2.5);
-    text(p.pos, p.id, '#fff', Math.round(s*0.65), 0, 0.95);
-    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(s*1.6), 0, 0.95);
+    text(p.pos, p.id, '#fff', Math.round(ts*0.65), 0, 0.95);
+    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(ts*1.6), 0, 0.95);
     const lab = debuffTags(p, true).join(' ');
-    if (lab) text(p.pos, lab, '#ffe9a8', Math.round(s*0.5), -s*1.55, 0.95);
+    if (lab) text(p.pos, lab, '#ffe9a8', Math.round(ts*0.5), -s*1.55, 0.95);
     if (t >= 0 && p.mark && (!$('mmark') || $('mmark').checked)) headMark(p.pos, p.mark, s);
   };
   back.forEach(drawP);
   if (showBoss) drawBoss(s, t);
   front.forEach(drawP);
-  if (t >= REWIND_T && t < STUN_END) text({x:0,y:-3.2}, 'リターン（行動不能）', '#cfd8ff', Math.round(s*0.8), 0, 0);
-  compass(s);
+  if (t >= REWIND_T && t < STUN_END) text({x:0,y:-3.2}, 'リターン（行動不能）', '#cfd8ff', Math.round(ts*0.8), 0, 0);
+  compass(baseSc());
 }
 
 function compass(s){
@@ -873,7 +877,7 @@ let last = performance.now(), uiTick = 0;
 // 視点リセット：回転を開始時の向きに、傾きを0（真上）に戻す
 let camHome = 0;
 { const _start = start; start = function(){ _start(); camHome = cam; }; }
-$('viewReset').onclick = () => { cam = camHome; pitch = 0; if ($('viewReset').blur) $('viewReset').blur(); };
+$('viewReset').onclick = () => { cam = camHome; pitch = 0; ZOOM = 1; if ($('viewReset').blur) $('viewReset').blur(); };
 // 設定の保存：ロール・速度・チェックなど、選んだ設定をこのブラウザに保存して次回も復元する
 {
   const KEY = 'fru-sim:' + document.title + ':';
@@ -991,6 +995,8 @@ window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = f
   const stage = document.getElementById('cv').parentElement || {addEventListener(){}, style:{}};
   let drag = null;
   stage.addEventListener('contextmenu', e => e.preventDefault());
+  // ホイールでフィールドを拡大・縮小（元のサイズまで）
+  stage.addEventListener('wheel', e => { e.preventDefault(); ZOOM = Math.max(1, Math.min(2.5, ZOOM*Math.exp(-e.deltaY*0.001))); if (ZOOM < 1.02) ZOOM = 1; }, {passive:false});
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 2) return;
     e.preventDefault(); drag = {x:e.clientX, y:e.clientY, id:e.pointerId};

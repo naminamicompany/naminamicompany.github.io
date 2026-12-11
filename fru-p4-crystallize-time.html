@@ -103,7 +103,7 @@
         <button id="pause">一時停止</button>
         <button id="viewReset" title="回転と傾きを開始時の状態に戻す">視点リセット</button>
       </div>
-      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　スプリント：<kbd>Shift</kbd>（1回・10秒）　一時停止：<kbd>Space</kbd></div>
+      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／ホイールで拡大縮小／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　スプリント：<kbd>Shift</kbd>（1回・10秒）　一時停止：<kbd>Space</kbd></div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">パッド：左スティック／十字キーで移動、右スティックで視点（左右＝回転、上下＝傾き）、Bでスプリント、Aでスタート・もう一度、STARTで一時停止
         <span id="padState" style="display:block;margin-top:2px">パッド：未接続（ボタンを押すと認識されます）</span>
         <span id="inState" style="display:block;margin-top:2px">入力中：なし</span><span style="display:block;opacity:.7">キーが残って勝手に動くときは Esc で解除</span>
@@ -780,10 +780,13 @@ function bcircle(p, r, fill, stroke, lw, lift){
   if (stroke){ octx.strokeStyle = stroke; octx.lineWidth = lw || 2; octx.stroke(); }
   return {x:q.x, y:q.y - up, f:q.f};
 }
-function sc(){ return cv.width/(2*R+2); }
+let ZOOM = 1, FOCUS = {x:0, y:0};               // フィールドの拡大（1＝元のサイズ）。拡大中は自キャラ寄りに表示
+function baseSc(){ return cv.width/(2*R+2); }
+function sc(){ return baseSc()*ZOOM; }
+function tsc(){ return baseSc()*Math.sqrt(ZOOM); }   // 文字の大きさ（拡大してもほどほど）
 let cam = 0;
 function rot(p, deg){ const r = deg*Math.PI/180, c = Math.cos(r), sn = Math.sin(r); return {x: p.x*c - p.y*sn, y: p.x*sn + p.y*c}; }
-function toS(p){ const s = sc(), q = rot(p, -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
+function toS(p){ const s = sc(), q = rot(sub(p, FOCUS), -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
 function circle(p, r, fill, stroke, lw, dash){
   const q = toS(p), s = sc();
   ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
@@ -872,7 +875,8 @@ function drawFloorVec(s){
   ctx.beginPath(); ctx.arc(c.x, c.y, rr, 0, Math.PI*2); ctx.strokeStyle = '#7f9cff'; ctx.lineWidth = Math.max(2, s*0.18); ctx.stroke();
 }
 function draw(){
-  const s = sc();
+  { const me = S && S.players && S.players.find(p => p.user); FOCUS = me && ZOOM > 1 ? mul(me.pos, 1 - 1/ZOOM) : {x:0, y:0}; }
+  const s = sc(), ts = tsc();
   applyTilt();
   ctx.clearRect(0,0,cv.width,cv.height);
   octx.clearRect(0,0,ov.width,ov.height);
@@ -892,13 +896,13 @@ function draw(){
     ctx.fillStyle = `rgba(${c},.22)`; ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); if (sq) ctx.rect(q.x-h, q.y-h, h*2, h*2); else ctx.arc(q.x, q.y, h, 0, Math.PI*2);
     ctx.fill(); ctx.stroke(); ctx.restore();
-    text(p, l, '#fff', Math.round(s*1.2), 0, 1.1);
+    text(p, l, '#fff', Math.round(ts*1.2), 0, 1.1);
   });
   // 欠片
   circle(FRAG, 1.5, 'rgba(200,240,255,.25)', '#bfefff', 2);
   bcircle(FRAG, 0.9, '#dff7ff', '#7fd8ff', 2, 2);
-  text(FRAG, '欠片', '#dff7ff', Math.round(s*0.6), -s*1.3, 2);
-  if (!S){ compass(s); return; }
+  text(FRAG, '欠片', '#dff7ff', Math.round(ts*0.6), -s*1.3, 2);
+  if (!S){ compass(baseSc()); return; }
   const t = S.t;
   // 波の予兆・発動（フィールド内だけ塗る）
   ctx.save(); { const c = toS({x:0,y:0}); ctx.beginPath(); ctx.arc(c.x, c.y, R*s, 0, Math.PI*2); ctx.clip(); }
@@ -941,7 +945,7 @@ function draw(){
     if (u.taken) return;
     const on = t - u.born >= 1;
     circle(u.pos, PUD_R, on ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.3)', '#ffffff', 2);
-    text(u.pos, NUMS[u.num], '#2b3b66', Math.round(s*0.9), 0, 0.1);
+    text(u.pos, NUMS[u.num], '#2b3b66', Math.round(ts*0.9), 0, 0.1);
   });
   // 竜の頭
   S.heads.forEach(h => {
@@ -958,7 +962,7 @@ function draw(){
     if (f.type !== 'donut') circle(f.pos, f.r, `rgba(${c},${0.3*k})`, `rgba(${c},${0.9*k})`, 2);
     // 何の範囲か分かるように名前を出す
     const nm = f.name || {spread:'エラプ', donut:'ブリザガ', kb:'エアロ', st:'テイカー', pop:'竜の頭'}[f.type];
-    if (nm) text(add(f.pos, {x:0, y:(f.type === 'donut' ? -(f.r + f.r2)/2 : f.type === 'kb' ? -f.r*0.6 : 0)}), nm, `rgba(255,255,255,${Math.min(1, 1.4*k)})`, Math.round(s*0.75), 0, 0.3);
+    if (nm) text(add(f.pos, {x:0, y:(f.type === 'donut' ? -(f.r + f.r2)/2 : f.type === 'kb' ? -f.r*0.6 : 0)}), nm, `rgba(255,255,255,${Math.min(1, 1.4*k)})`, Math.round(ts*0.75), 0, 0.3);
   });
   // ノックバック中：飛ばされている向きを矢印で出す
   if (S.kb) S.kb.to.forEach((b, p) => {
@@ -975,7 +979,7 @@ function draw(){
         if (!p || p.dead) return;
         circle(p.pos, r, `rgba(${col},${0.06*a})`, `rgba(${col},${0.8*a})`, 2, [7,5]);
         if (r2) circle(p.pos, r2, null, `rgba(${col},${0.8*a})`, 2, [7,5]);
-        text(add(p.pos, {x:0, y: r2 ? -(r + r2)/2 : -r*0.55}), nm, `rgba(${col},${a})`, Math.round(s*0.65), 0, 0.3);
+        text(add(p.pos, {x:0, y: r2 ? -(r + r2)/2 : -r*0.55}), nm, `rgba(${col},${a})`, Math.round(ts*0.65), 0, 0.3);
       }); };
     const D = d => S.players.filter(p => p.deb === d);
     tl(13, D('bW').map(p => [p, STACK_R, 0, '79,180,255', 'ウォタガ']));
@@ -985,11 +989,11 @@ function draw(){
     tl(18, D('bU').map(p => [p, UNH_R, 0, '255,220,120', 'ホーリー']));
   }
   // ボス
-  bcircle(S.gaia, 1.8, '#3a2a5c', '#b18cff', 3); text(S.gaia, 'ガイア', '#e3d6ff', Math.round(s*0.6), 0, 1.8);
+  bcircle(S.gaia, 1.8, '#3a2a5c', '#b18cff', 3); text(S.gaia, 'ガイア', '#e3d6ff', Math.round(ts*0.6), 0, 1.8);
   const sv = S.shiva || {x:2.6, y:0.6};
-  bcircle(sv, 1.6, '#1f4f7a', '#9fe0ff', 3); text(sv, 'シヴァ', '#dff6ff', Math.round(s*0.6), 0, 1.6);
+  bcircle(sv, 1.6, '#1f4f7a', '#9fe0ff', 3); text(sv, 'シヴァ', '#dff6ff', Math.round(ts*0.6), 0, 1.6);
   // リターン位置
-  if (S.snap && !S.stunned) S.snap.forEach((pos,p) => { circle(pos, 0.7, null, 'rgba(255,255,255,.6)', 1.5, [3,3]); text(pos, p.id, 'rgba(255,255,255,.6)', Math.round(s*0.45), 0, 0); });
+  if (S.snap && !S.stunned) S.snap.forEach((pos,p) => { circle(pos, 0.7, null, 'rgba(255,255,255,.6)', 1.5, [3,3]); text(pos, p.id, 'rgba(255,255,255,.6)', Math.round(ts*0.45), 0, 0); });
   // ヒント
   const me = S.players.find(p => p.user);
   if (me && $('hint').checked && S.running && !S.kb && !S.stunned){
@@ -1002,13 +1006,13 @@ function draw(){
     circle(p.pos, 0.45, 'rgba(0,0,0,.35)');
     const d = DEB[p.deb];
     bcircle(p.pos, 0.72, p.dead ? '#555' : COL[p.kind], p.user ? '#fff' : (p.deb[0] === 'r' ? '#ff6b6b' : '#5ab0ff'), p.user ? 3 : 2.5);
-    text(p.pos, p.id, '#fff', Math.round(s*0.52), 0, 0.72);
-    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(s*1.4), 0, 0.72);
-    if (t >= 0) text(p.pos, p.clean ? '✓' : d.s, p.clean ? '#8dffb0' : d.c, Math.round(s*0.55), -s*1.55, 0.95);
+    text(p.pos, p.id, '#fff', Math.round(ts*0.52), 0, 0.72);
+    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(ts*1.4), 0, 0.72);
+    if (t >= 0) text(p.pos, p.clean ? '✓' : d.s, p.clean ? '#8dffb0' : d.c, Math.round(ts*0.55), -s*1.55, 0.95);
     if (t >= 0 && p.num && !p.clean) attackMark(p.pos, p.num, s);   // attack <me> マクロの番号（頭上マーカー）
-    if (p.sprinting > 0) text(p.pos, '≫', '#ffe27a', Math.round(s*0.7), s*1.4, 0.95);
+    if (p.sprinting > 0) text(p.pos, '≫', '#ffe27a', Math.round(ts*0.7), s*1.4, 0.95);
   });
-  compass(s);
+  compass(baseSc());
 }
 function poly(pts, fill, stroke, lw){
   ctx.beginPath(); pts.forEach((p,i) => { const q = toS(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath();
@@ -1074,7 +1078,7 @@ let last = performance.now(), uiTick = 0;
 // 視点リセット：回転を開始時の向きに、傾きを0（真上）に戻す
 let camHome = 0;
 { const _start = start; start = function(){ _start(); camHome = cam; }; }
-$('viewReset').onclick = () => { cam = camHome; pitch = 0; if ($('viewReset').blur) $('viewReset').blur(); };
+$('viewReset').onclick = () => { cam = camHome; pitch = 0; ZOOM = 1; if ($('viewReset').blur) $('viewReset').blur(); };
 // 設定の保存：ロール・速度・チェックなど、選んだ設定をこのブラウザに保存して次回も復元する
 {
   const KEY = 'fru-sim:' + document.title + ':';
@@ -1192,6 +1196,8 @@ window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = f
   const stage = document.getElementById('cv').parentElement || {addEventListener(){}, style:{}};
   let drag = null;
   stage.addEventListener('contextmenu', e => e.preventDefault());
+  // ホイールでフィールドを拡大・縮小（元のサイズまで）
+  stage.addEventListener('wheel', e => { e.preventDefault(); ZOOM = Math.max(1, Math.min(2.5, ZOOM*Math.exp(-e.deltaY*0.001))); if (ZOOM < 1.02) ZOOM = 1; }, {passive:false});
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 2) return;
     e.preventDefault(); drag = {x:e.clientX, y:e.clientY, id:e.pointerId};
