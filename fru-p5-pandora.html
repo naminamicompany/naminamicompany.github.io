@@ -12,9 +12,9 @@
   h1{font-size:17px;margin:0}
   header p{margin:4px 0 0;color:var(--muted);font-size:12px}
   main{display:flex;gap:16px;padding:12px 16px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
-  #stageWrap{position:relative;flex:0 0 auto;width:min(calc((100vh - 90px)*0.88), calc(100vw - 32px));min-width:320px;aspect-ratio:1/1;overflow:hidden;border-radius:12px;background:#070a14}
-  #ov{position:absolute;inset:0;pointer-events:none;background:transparent}
-  canvas{width:100%;height:100%;display:block}
+  #stageWrap{position:relative;flex:0 0 auto;width:min(calc(100vh - 96px), calc(100vw - 32px));min-width:320px;aspect-ratio:1/1;overflow:hidden;border-radius:12px;background:#070a14}
+  #ov{pointer-events:none;background:transparent}
+  #stageWrap canvas{position:absolute;display:block;left:0;top:0;width:100%;height:100%}
   #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,15,.78);border-radius:12px;padding:20px}
   #overlay[hidden]{display:none}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;max-width:440px;width:100%}
@@ -47,7 +47,7 @@
   details p,details li{color:var(--muted);font-size:12.5px;line-height:1.7}
   details ul{padding-left:18px;margin:6px 0}
   kbd{background:#222737;border:1px solid #384059;border-radius:4px;padding:0 4px;font-size:11px}
-  @media(min-width:900px){#stageWrap{width:min(calc((100vh - 90px)*0.88), calc(100vw - 32px - 16px - 340px))}}
+  @media(min-width:900px){#stageWrap{width:calc(100vw - 32px - 16px - 330px);height:calc(100vh - 96px);aspect-ratio:auto}aside{flex:0 0 330px;max-height:calc(100vh - 96px);overflow-y:auto}main{flex-wrap:nowrap}}
 #party .buff{display:inline-block;padding:0 5px;border-radius:6px;background:#1d3b5a;color:#bfe3ff;font-size:11.5px;margin:1px 0}
 #party .buff.inv{background:#5a4510;color:#ffe08a}
 .bplan{width:auto !important;position:absolute;pointer-events:none;border-collapse:collapse;font-size:12.5px;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000;background:none;border:none}
@@ -85,7 +85,7 @@
 #buffSheet .none{color:#7f93a8}
 #buffSheet .bsTabs{display:flex;gap:6px;margin:4px 0 6px}
 #buffSheet .bsTabs button.on{background:#3b5bdb;border-color:#5b7bff;color:#fff}
-.tlWrap{overflow-x:auto;border:1px solid #2c3850;border-radius:8px;background:#0d1320;padding:6px 0;margin-top:6px}
+.tlWrap{cursor:grab;user-select:none;overflow-x:auto;border:1px solid #2c3850;border-radius:8px;background:#0d1320;padding:6px 0;margin-top:6px}
 .tlInner{position:relative}
 .tlRow{display:flex;border-bottom:1px solid #1d2638}
 .tlLab{flex:0 0 90px;width:90px;position:sticky;left:0;z-index:3;background:#0d1320;font-weight:700;font-size:12.5px;padding:6px 8px;color:#ffd98a}
@@ -96,7 +96,8 @@
 .tlGrid{position:absolute;top:20px;bottom:0;pointer-events:none}
 .tlLine{position:absolute;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,.06)}
 .tlM{position:absolute;height:22px;border-radius:5px;font-size:11.5px;white-space:nowrap;overflow:visible}
-.tlM span{position:absolute;left:4px;top:3px;color:#fff;text-shadow:0 1px 2px #000}
+.tlM .in,.tlB .in{display:flex;align-items:center;height:100%;white-space:nowrap}
+.tlM span{position:relative;left:4px;top:0;color:#fff;text-shadow:0 1px 2px #000}
 .tlM.fb{background:rgba(120,170,255,.35)}.tlM.akh{background:rgba(255,120,120,.55)}.tlM.pr{background:rgba(255,200,90,.4)}
 .tlM.ps{background:rgba(190,140,255,.45)}.tlM.box{background:rgba(255,90,160,.55)}
 .tlB{position:absolute;height:22px;border-radius:5px;white-space:nowrap;display:flex;align-items:center;font-size:11.5px;overflow:visible}
@@ -104,6 +105,7 @@
 .tlB span{margin-left:4px;color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000}
 .tlB.self{background:rgba(70,130,220,.45)}.tlB.inv{background:rgba(232,180,55,.55)}.tlB.party{background:rgba(63,174,106,.45)}
 .tlB.enemy{background:rgba(155,95,214,.45)}.tlB.prov{background:rgba(224,90,72,.6)}.tlB.burst{background:rgba(255,154,60,.45)}
+aside select{max-width:100%}
 </style>
 </head>
 <body>
@@ -170,7 +172,7 @@
         <button id="viewReset" title="回転と傾きを開始時の状態に戻す">視点リセット</button>
         <button id="buffSheetBtn">軽減・バースト一覧</button>
       </div>
-      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
+      <div style="font-size:12px;color:var(--muted)">移動：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（画面の向き基準）　視点：右ドラッグ／ホイールで拡大縮小／<kbd>←</kbd><kbd>→</kbd>回転　<kbd>↑</kbd><kbd>↓</kbd>傾き（0〜90°）　一時停止：<kbd>Space</kbd></div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">パッド：左スティック／十字キーで移動、右スティックで視点（左右＝回転、上下＝傾き）、Aでスタート・もう一度、STARTで一時停止
         <span id="padState" style="display:block;margin-top:2px">パッド：未接続（ボタンを押すと認識されます）</span>
         <span id="inState" style="display:block;margin-top:2px">入力中：なし</span><span style="display:block;opacity:.7">キーが残って勝手に動くときは Esc で解除</span>
@@ -431,8 +433,9 @@ function buffSheetHTML(){
   <div class="bsNote">右の秒数はシミュ上の経過時間（光塵の剣1回目の詠唱開始＝0秒）の目安です。上から使う順番です。</div>`
     + groups.map(g => `<section><h4>${g.n}</h4><div class="cols">${col('MT', g.MT)}${col('ST', g.ST)}</div></section>`).join('');
 }
+let TL_PX = 7;
 function buffTimelineHTML(){
-  const L = buildBuffs(), PX = 7, T0 = -2, T1 = END_T + 2, W = (T1 - T0)*PX;
+  const L = buildBuffs(), PX = TL_PX, T0 = -2, T1 = END_T + 2, W = (T1 - T0)*PX;
   const x = t => (t - T0)*PX;
   const mech = [];
   FB_T.forEach((t, i) => {
@@ -461,13 +464,13 @@ function buffTimelineHTML(){
   };
   const ticks = [];
   for (let t = 0; t <= T1; t += 10) ticks.push(`<div class="tlTick" style="left:${x(t)}px"><span>${t}</span></div>`);
-  const mk = it => `<div class="tlM ${it.c}" style="left:${x(it.a)}px;top:${it.row*RH + 2}px;width:${Math.max(4, x(it.b) - x(it.a))}px"><span>${it.n}</span></div>`;
-  const bk = it => `<div class="tlB ${bkind(it)}" title="${it.name}：${it.why}（${it.t.toFixed(1)}秒〜）" style="left:${x(it.a)}px;top:${it.row*RH + 2}px;width:${Math.max(3, x(it.b) - x(it.a))}px">${bicon(it)}<span>${it.name}${it.to ? '→' + it.to : ''}</span></div>`;
+  const mk = it => `<div class="tlM ${it.c}" style="left:${x(it.a)}px;top:${it.row*RH + 2}px;width:${Math.max(4, x(it.b) - x(it.a))}px" data-l="${x(it.a)}" data-w="${x(it.b) - x(it.a)}"><div class="in"><span>${it.n}</span></div></div>`;
+  const bk = it => `<div class="tlB ${bkind(it)}" title="${it.name}：${it.why}（${it.t.toFixed(1)}秒〜）" style="left:${x(it.a)}px;top:${it.row*RH + 2}px;width:${Math.max(3, x(it.b) - x(it.a))}px" data-l="${x(it.a)}" data-w="${x(it.b) - x(it.a)}"><div class="in">${bicon(it)}<span>${it.name}${it.to ? '→' + it.to : ''}</span></div></div>`;
   return `<div class="tlWrap"><div class="tlInner" style="width:${W + 90}px">
     <div class="tlRow"><div class="tlLab"></div><div class="tlTrack tlAxis" style="width:${W}px">${ticks.join('')}</div></div>
     ${block('ギミック', ml, mk)}${block('MT 暗黒', lane('MT'), bk)}${block('ST ナイト', lane('ST'), bk)}
     <div class="tlGrid" style="left:90px;width:${W}px">${ticks.map(s => s.replace('tlTick', 'tlLine').replace(/<span>.*?<\/span>/, '')).join('')}</div>
-  </div></div><div class="bsNote">横にスクロールできます。棒の長さが効果時間、アイコンの位置が使う瞬間です。棒にカーソルを合わせると用途が出ます。</div>`;
+  </div></div><div class="bsNote">ホイールかドラッグで左右に移動できます。棒の長さが効果時間、アイコンの位置が使う瞬間です。棒にカーソルを合わせると用途が出ます。</div>`;
 }
 function openBuffSheet(view){
   const el = $('buffSheet');
@@ -481,6 +484,27 @@ function openBuffSheet(view){
   el.hidden = false; el.style.display = 'block';
   $('bsClose').onclick = () => { el.hidden = true; el.style.display = 'none'; };
   el.querySelectorAll('.bsTabs button').forEach(b => b.onclick = () => openBuffSheet(b.dataset.v));
+  if (view === 'tl') bindTimeline(el);
+}
+// タイムライン：ホイールで拡大縮小（カーソル位置を中心に）、Shift＋ホイール／ドラッグで横移動
+function bindTimeline(el){
+  const wrap = el.querySelector('.tlWrap'); if (!wrap) return;
+  const LAB = 90, T0 = -2;
+  wrap.addEventListener('wheel', e => { wrap.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; e.preventDefault(); }, {passive:false});
+  // 左にはみ出した棒は、名前を見える位置までずらす
+  const stick = () => {
+    const sl = wrap.scrollLeft;
+    wrap.querySelectorAll('[data-l]').forEach(b => {
+      const sh = Math.max(0, Math.min(sl - +b.dataset.l, +b.dataset.w - 24));
+      const inn = b.firstElementChild; if (inn) inn.style.transform = sh ? `translateX(${sh}px)` : ''; b.style.overflow = sh ? 'hidden' : '';
+    });
+  };
+  wrap.addEventListener('scroll', stick);
+  const origWheelFix = new MutationObserver(stick); origWheelFix.observe(wrap, {childList:true});
+  let drag = null;
+  wrap.addEventListener('mousedown', e => { drag = {x:e.clientX, s:wrap.scrollLeft}; wrap.style.cursor = 'grabbing'; e.preventDefault(); });
+  window.addEventListener('mousemove', e => { if (drag) wrap.scrollLeft = drag.s - (e.clientX - drag.x); });
+  window.addEventListener('mouseup', () => { drag = null; wrap.style.cursor = ''; });
 }
 function openBuffSheet_old(){
   let el = $('buffSheet');
@@ -863,9 +887,9 @@ function renderParty(){
   const t = S.t;
   $('party').innerHTML = S.players.map(p => {
     const tags = [];
-    if (p.res.light > t) tags.push(`<span style="color:#ffe27a">光耐性↓${(p.res.light - t).toFixed(0)}</span>`);
-    if (p.res.dark > t) tags.push(`<span style="color:#c99bff">闇耐性↓${(p.res.dark - t).toFixed(0)}</span>`);
-    if (p.vuln > t) tags.push('<span style="color:#ff9b9b">塔済</span>');
+    if (p.res.light > Math.max(t, 0)) tags.push(`<span style="color:#ffe27a">光耐性↓${(p.res.light - t).toFixed(0)}</span>`);
+    if (p.res.dark > Math.max(t, 0)) tags.push(`<span style="color:#c99bff">闇耐性↓${(p.res.dark - t).toFixed(0)}</span>`);
+    if (p.vuln > Math.max(t, 0)) tags.push('<span style="color:#ff9b9b">塔済</span>');
     activeBuffs(p, t).forEach(b => tags.push(`<span class="buff${b.inv ? ' inv' : ''}" title="${b.why}">${bicon(b)}${b.name}${b.to && b.who !== p.id ? '（' + b.who + 'から）' : ''} ${Math.ceil(b.t + b.dur - t)}</span>`));
     return `<tr class="${p.user ? 'me' : ''}"><td><span class="tag ${p.kind}">${p.id}</span>${p.user ? ' ★' : ''}</td><td>${tags.join(' ')}</td><td>${S.aggro === p.id ? '<span style="color:#ffcf5a">ヘイト1位</span>' : ''}</td><td>${p.dead ? '✖' : ''}</td></tr>`;
   }).join('');
@@ -880,13 +904,13 @@ const ov = $('ov'), octx = ov.getContext('2d');
 let pitch = 0;
 const PERSP = 1.6;
 function proj(q){
-  const a = pitch*Math.PI/180, Pp = PERSP*cv.width;
+  const a = pitch*Math.PI/180, Pp = PERSP*Math.min(VIS.w, VIS.h);
   const x = q.x - cv.width/2, y = q.y - cv.height/2;
   const f = Pp/(Pp - y*Math.sin(a));
   return {x: cv.width/2 + x*f, y: cv.height/2 + y*Math.cos(a)*f, f};
 }
 function applyTilt(){
-  const w = cv.clientWidth || 1;
+  const k = cv.width/(parseFloat(cv.style.width) || cv.width), w = Math.min(VIS.w, VIS.h)/k || 1;
   cv.style.transform = pitch > 0.01 ? `perspective(${PERSP*w}px) rotateX(${pitch}deg)` : '';
 }
 function bcircle(p, r, fill, stroke, lw, lift){
@@ -896,10 +920,29 @@ function bcircle(p, r, fill, stroke, lw, lift){
   if (stroke){ octx.strokeStyle = stroke; octx.lineWidth = lw || 2; octx.stroke(); }
   return {x:q.x, y:q.y - up, f:q.f};
 }
-function sc(){ return cv.width/(2*R+2); }
+let ZOOM = 1, FOCUS = {x:0, y:0};               // フィールドの拡大（1＝元のサイズ）。拡大中は自キャラ寄りに表示
+// キャンバスは正方形で、表示枠と（拡大後の）フィールド全体の両方を覆う大きさにする。傾け・拡大しても床が切れないように
+let VIS = {x0:0, y0:0, w:1200, h:1200}, STAGE_W = 1200;
+function fitCanvas(){
+  const wrap = cv.parentElement; if (!wrap || !wrap.getBoundingClientRect) return;
+  const r = wrap.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const mn = Math.min(r.width, r.height);
+  let Sc = Math.max(Math.max(r.width, r.height)*1.04, mn*(2*ZOOM - 1)*1.04 + 60);
+  Sc = Math.ceil(Sc/64)*64;
+  const dpr = Math.min(1.5, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+  const k = Math.min(dpr, 3600/Sc), N = Math.round(Sc*k);
+  if (cv.width !== N || cv.height !== N){ cv.width = ov.width = cv.height = ov.height = N; }
+  const css = `${Sc}px`, l = `${(r.width - Sc)/2}px`, t = `${(r.height - Sc)/2}px`;
+  [cv, ov].forEach(el => { if (el.style.width !== css){ el.style.width = el.style.height = css; } el.style.left = l; el.style.top = t; });
+  VIS = {x0:(N - r.width*k)/2, y0:(N - r.height*k)/2, w:r.width*k, h:r.height*k};
+  STAGE_W = r.width;
+}
+function baseSc(){ return Math.min(VIS.w, VIS.h)/(2*R+2); }
+function sc(){ return baseSc()*ZOOM; }
+function tsc(){ return baseSc()*Math.sqrt(ZOOM); }   // 文字・アイコンの大きさ（拡大してもほどほど）
 let cam = 0;
 function rot(p, deg){ const r = deg*Math.PI/180, c = Math.cos(r), sn = Math.sin(r); return {x: p.x*c - p.y*sn, y: p.x*sn + p.y*c}; }
-function toS(p){ const s = sc(), q = rot(p, -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
+function toS(p){ const s = sc(), q = rot(sub(p, FOCUS), -cam); return {x: cv.width/2 + q.x*s, y: cv.height/2 + q.y*s}; }
 function circle(p, r, fill, stroke, lw, dash){
   const q = toS(p), s = sc();
   ctx.beginPath(); ctx.arc(q.x, q.y, r*s, 0, Math.PI*2);
@@ -932,7 +975,7 @@ const BKC = {self:['#3d7fd0','#1d4a86'], inv:['#e8b437','#8a5d0d'], party:['#3fa
 function drawBuffIcons(p, list, t){
   if (!list.length) return;
   const s = sc(), q = proj(toS(p.pos)), up = 0.95*s*q.f*Math.sin(pitch*Math.PI/180);
-  const sz = Math.round(s*1.25*Math.min(1.2, q.f)), gap = 3, n = list.length;
+  const sz = Math.round(tsc()*1.25*Math.min(1.2, q.f)), gap = 3, n = list.length;
   const x0 = q.x - (n*sz + (n-1)*gap)/2, y0 = q.y - up - s*1.25*q.f - sz;
   list.forEach((b, i) => {
     const x = x0 + i*(sz + gap), k = bkind(b), im = ICON_IMG[b.name];
@@ -1011,13 +1054,13 @@ function drawPR(pr, t){
     if (t < w.t0 || t > w.t + 0.1) return;
     const n = S.players.filter(p => dist(p.pos, w.pos) <= TW_R).length;
     circle(w.pos, TW_R, 'rgba(255,170,80,.12)', '#ffb05a', 3);
-    text(w.pos, `${n}/2`, '#ffd9a8', Math.round(sc()*0.8), 0, 0.2);
+    text(w.pos, `${n}/2`, '#ffd9a8', Math.round(tsc()*0.8), 0, 0.2);
   });
   // 翼の光：片翼の詠唱から各着弾まで
   [[pr.wing1, pr.c1, pr.e1, 'MT'], [pr.wing2, pr.c2, pr.e2, 'ST']].forEach(([a, b, el, tank], i) => {
     if (t < a || t > b) return;
     const side = el === 'light' ? -1 : 1, f = S.face;
-    text(add({x:0,y:0}, P(f + side*90, 2.6)), el === 'light' ? '光の翼' : '闇の翼', `rgb(${ELC[el]})`, Math.round(sc()*0.75), 0, 1.6);
+    text(add({x:0,y:0}, P(f + side*90, 2.6)), el === 'light' ? '光の翼' : '闇の翼', `rgb(${ELC[el]})`, Math.round(tsc()*0.75), 0, 1.6);
     if ($('tele').checked && t > b - 2.0){
       const fT = angOf(byId(tank).pos);
       clipArena(() => {
@@ -1066,7 +1109,9 @@ function drawFloor(s){
   circle({x:0,y:0}, R, null, '#c9a070', 4);
 }
 function draw(){
-  const s = sc();
+  fitCanvas();
+  { const me = S && S.players.find(p => p.user); FOCUS = me && ZOOM > 1 ? mul(me.pos, 1 - 1/ZOOM) : {x:0, y:0}; }
+  const s = sc(), ts = tsc();
   applyTilt();
   ctx.clearRect(0,0,cv.width,cv.height);
   octx.clearRect(0,0,ov.width,ov.height);
@@ -1079,9 +1124,9 @@ function draw(){
     ctx.fillStyle = `rgba(${c},.22)`; ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); if (sq) ctx.rect(q.x-h, q.y-h, h*2, h*2); else ctx.arc(q.x, q.y, h, 0, Math.PI*2);
     ctx.fill(); ctx.stroke(); ctx.restore();
-    text(p, l, '#fff', Math.round(s*1.2), 0, 1.1);
+    text(p, l, '#fff', Math.round(ts*1.2), 0, 1.1);
   });
-  if (!S){ compass(s); return; }
+  if (!S){ compass(baseSc()); return; }
   const t = S.t;
   S.fbs.forEach(fb => drawFB(fb, t));
   S.prs.forEach(pr => drawPR(pr, t));
@@ -1099,7 +1144,7 @@ function draw(){
   });
   // アク・モーンの予兆（詠唱中）
   S.fbs.forEach(fb => { if (t >= fb.akhCast && t < fb.akh && fb.lockF !== null && $('tele').checked){
-    text(P(fb.lockF + 90, 3), 'MT組', '#cfe2ff', Math.round(s*0.6), 0, 1); text(P(fb.lockF - 90, 3), 'ST組', '#ffd0d0', Math.round(s*0.6), 0, 1);
+    text(P(fb.lockF + 90, 3), 'MT組', '#cfe2ff', Math.round(ts*0.6), 0, 1); text(P(fb.lockF - 90, 3), 'ST組', '#ffd0d0', Math.round(ts*0.6), 0, 1);
   }});
   // ボス（パンドラ）：ターゲットサークル＋向き
   { const f = S.face, gap = 34;
@@ -1110,7 +1155,7 @@ function draw(){
     const tip = P(f, BOSS_R + 1.1), bl = P(f - 7, BOSS_R + 0.1), br = P(f + 7, BOSS_R + 0.1);
     poly([tip, bl, br], 'rgba(230,40,40,.95)');
     bcircle({x:0,y:0}, 1.6, '#4a2c3f', '#ff9ad0', 3, 2);
-    text({x:0,y:0}, 'パンドラ', '#ffe0f0', Math.round(s*0.6), 0, 2);
+    text({x:0,y:0}, 'パンドラ', '#ffe0f0', Math.round(ts*0.6), 0, 2);
   }
   // ヒント
   const me = S.players.find(p => p.user);
@@ -1128,16 +1173,16 @@ function draw(){
     else if (ab.length) bcircle(p.pos, 1.4, null, 'rgba(120,200,255,.85)', 2.5);
     const aggroT = p.kind === 'T' && S.aggro === p.id;   // ヘイト1位のタンクは濃い色
     bcircle(p.pos, 0.95, p.dead ? '#555' : aggroT ? '#173f9e' : p.kind === 'T' ? '#7aaaff' : COL[p.kind], p.user ? '#fff' : 'rgba(0,0,0,.6)', p.user ? 3 : 2.5);
-    text(p.pos, p.id, '#fff', Math.round(s*0.65), 0, 0.95);
-    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(s*1.6), 0, 0.95);
-    const lab = [p.res.light > t ? `光↓${Math.ceil(p.res.light - t)}` : '', p.res.dark > t ? `闇↓${Math.ceil(p.res.dark - t)}` : ''].filter(Boolean).join(' ');
-    if (lab) text(p.pos, lab, p.res.light > t ? '#ffe27a' : '#d0a8ff', Math.round(s*0.55), -s*1.55, 0.95);
+    text(p.pos, p.id, '#fff', Math.round(ts*0.65), 0, 0.95);
+    if (p.dead) text(p.pos, '✖', '#ff4040', Math.round(ts*1.6), 0, 0.95);
+    const lab = [p.res.light > Math.max(t, 0) ? `光↓${Math.ceil(p.res.light - t)}` : '', p.res.dark > Math.max(t, 0) ? `闇↓${Math.ceil(p.res.dark - t)}` : ''].filter(Boolean).join(' ');
+    if (lab) text(p.pos, lab, p.res.light > Math.max(t, 0) ? '#ffe27a' : '#d0a8ff', Math.round(ts*0.55), -s*1.55, 0.95);
     if (showB && p.kind === 'T') drawBuffIcons(p, BUFFS.filter(x => x.who === p.id && t >= x.t && t < x.t + x.dur), t);
   });
-  compass(s);
+  compass(baseSc());
 }
 function compass(s){
-  const cx = ov.width - s*2.6, cy = s*2.6, r = s*1.6, n = rot({x:0,y:-1}, -cam);
+  const cx = VIS.x0 + VIS.w - s*2.6, cy = VIS.y0 + s*2.6, r = s*1.6, n = rot({x:0,y:-1}, -cam);
   octx.strokeStyle = 'rgba(255,255,255,.35)'; octx.lineWidth = 1.5; octx.beginPath(); octx.arc(cx, cy, r, 0, Math.PI*2); octx.stroke();
   octx.strokeStyle = '#ff6b6b'; octx.lineWidth = 3; octx.beginPath(); octx.moveTo(cx, cy); octx.lineTo(cx + n.x*r*0.85, cy + n.y*r*0.85); octx.stroke();
   octx.fillStyle = '#ff9b9b'; octx.font = `700 ${Math.round(s*0.8)}px sans-serif`; octx.textAlign = 'center'; octx.textBaseline = 'middle';
@@ -1164,7 +1209,7 @@ let last = performance.now(), uiTick = 0;
 let camHome = 0;
 { const _start = start; start = function(){ _start(); camHome = cam; }; }
 $('buffSheetBtn').onclick = () => { openBuffSheet(); if ($('buffSheetBtn').blur) $('buffSheetBtn').blur(); };
-$('viewReset').onclick = () => { cam = camHome; pitch = 0; if ($('viewReset').blur) $('viewReset').blur(); };
+$('viewReset').onclick = () => { cam = camHome; pitch = 0; ZOOM = 1; if ($('viewReset').blur) $('viewReset').blur(); };
 // 設定の保存：ロール・速度・チェックなど、選んだ設定をこのブラウザに保存して次回も復元する
 {
   const KEY = 'fru-sim:' + document.title + ':';
@@ -1282,6 +1327,8 @@ window.addEventListener('blur', () => Object.keys(keys).forEach(k => keys[k] = f
   const stage = document.getElementById('cv').parentElement || {addEventListener(){}, style:{}};
   let drag = null;
   stage.addEventListener('contextmenu', e => e.preventDefault());
+  // ホイールでフィールドを拡大・縮小（元のサイズまで）
+  stage.addEventListener('wheel', e => { e.preventDefault(); ZOOM = Math.max(1, Math.min(2.5, ZOOM*Math.exp(-e.deltaY*0.001))); if (ZOOM < 1.02) ZOOM = 1; }, {passive:false});
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 2) return;
     e.preventDefault(); drag = {x:e.clientX, y:e.clientY, id:e.pointerId};
