@@ -130,7 +130,7 @@
           <li><b>砂時計</b>：6個（北・南と斜め60°の4つ、中心から約11y）。南北は黄、紫は北西＋南東か南西＋北東。黄→線なし→紫の順に半径約12yの円範囲。</li>
           <li><b>赤の左右</b>：優先度 西←H1 MT ST D1 D2 D3 D4 H2→東。赤ブリは東西、赤エアロは南西／南東。</li>
           <li><b>紫の線</b>：北側の紫砂時計の外周に青エラプ、南側の紫砂時計の外周に他の青3人＋飛ばす側の赤エアロ（ここでウォタガ頭割り）。</li>
-          <li><b>15秒</b>：竜の頭は最初から北にいて、黄の砂時計の着弾（12秒）で時計回り・反時計回りに動き出し、マーカーの少し外（約12y）を回る。ブリザガ着弾と同時に東西の赤ブリに当たり、そのあとはゆっくり南へ。赤ブリは東西で竜の頭に当たる（爆発は半径12y）。南側の青3人は紫の砂時計側の外周で、赤エアロ（一番外側）より少し内側に立ち、エアロで北側（エラプ側）へ飛ばされる。</li>
+          <li><b>15秒</b>：竜の頭は最初から北にいて、黄の砂時計の着弾（12秒）で時計回り・反時計回りに動き出し、マーカーの少し外（約12y）を回る。ブリザガ着弾と同時に東西の赤ブリに当たり、そのあとはゆっくり南へ。赤ブリは東西で竜の頭に当たる（爆発は半径12y）。赤エアロは紫の砂時計側の花びら模様の先（南から30°、外周ぎわ）に立つ。青3人は赤エアロと中央を結ぶ線上のすぐ内側に重なり、エアロで中央を越えて北側（エラプ側）へ飛ばされる。</li>
           <li><b>18秒</b>：エラプの位置で、エラプ＋飛ばされた青3人＋エラプ側の赤ブリがホーリガ頭割り。逆側の赤ブリ（北にエラプがいない側）は、ブリザガの残りが1秒になったらスプリントで北へ走り出し、来る竜の頭に途中で当たり、そのまま外周沿いにAマーカー側（欠片の横）まで爆走（早すぎると竜の爆発が北の欠片に当たる、遅いと線なし砂時計の範囲に入る）。</li>
           <li><b>赤エアロ</b>：飛ばす側（人がいる側）は南北の砂時計の範囲の外で待ち、予兆が出たらラグビーボール模様の最外周に立って、青3人を対角へ飛ばす。そのあと竜の頭に当たる（数字マーカーの延長線より手前で）。紫の砂時計の範囲が出るので一度中央寄りへ。飛ばさない側（孤独）は1つ目の範囲の外で待ち、2つ目（線なし）の範囲は中央側で避け（ブリザガのあとスプリント）、範囲が消えたらすぐ竜に当たりに行く（Dと3マーカーの間あたり）。</li>
           <li><b>波と白床</b>：青は頭割りのあと中央寄りで待ち、横（東西）の大波の2つ目を避けてから、自分の番号の白床（①東 ②南東 ③南西 ④西）を取りに行く（スプリント推奨）。縦の大波も避けながら、リターン設置（約34秒）で白床が消える前に必ず取る。赤は白床を踏まない。</li>
@@ -151,7 +151,7 @@ const BG_C = 300, BG_R = 297; // 背景画像内のフィールド中心と半�
 const R = 20, SPD = 6.5, SPRINT_MUL = 1.3, SPRINT_T = 10;
 const HG_R = 11, HG_A = 12;               // 砂時計：中心から11y、爆発半径12y（床模様の円と一致）
 const HEAD_R = 12, HEAD_T0 = 12;   // 竜の頭：最初から北にいて、黄の砂時計の着弾（12秒）で動き出し、マーカーの少し外（12y）を回る
-const STACK_R = 6, ERU_R = 6, UNH_R = 6, DON_IN = 5, DON_OUT = 12, AERO_R = 8, AERO_KB = 26, TAKER_R = 4;
+const STACK_R = 6, ERU_R = 6, UNH_R = 6, DON_IN = 5, DON_OUT = 12, AERO_R = 8, AERO_KB = 30, TAKER_R = 4;
 const POP_D = 2.2, PUD_R = 1.6, LONG_R = 12;   // 竜の頭の爆発（ロンギング・オブ・ザ・ロスト）半径12y
 const FRAG = {x:0, y:-17};              // 未来の欠片（北）
 const HW_KB = 10;
@@ -237,6 +237,7 @@ function setup(){
   S = {
     t:-3, players, hgs, sx, purpleNE,
     eA: sx > 0 ? 45 : 315, oA: sx > 0 ? 225 : 135,
+    kA: sx > 0 ? 210 : 150,                   // エアロガで飛ばす位置：花びら模様の先（南から30°）
     s1: Math.random() < .5 ? 1 : -1,          // シヴァ1回目：東(+1)/西(-1)
     s2: Math.random() < .5 ? -1 : 1,          // シヴァ2回目：北(-1)/南(+1)
     heads: [{dir:1, hits:0, alive:false}, {dir:-1, hits:0, alive:false}],
@@ -471,7 +472,7 @@ function lonelySafe(p){
   // 孤独のエアロ：線なし砂時計の範囲を中央側で避ける。ドーナツ（15秒）に当たらない道で15秒までに着ける所を選ぶ
   if (p.lonely) return p.lonely;
   const hs = S.hgs.filter(g => g.type === 'N');
-  const donuts = [P(90, HEAD_R), P(270, HEAD_R), P(S.oA, 17.7)];
+  const donuts = [P(90, HEAD_R), P(270, HEAD_R), P(S.kA, 17)];
   const inDonut = q => donuts.some(c => { const d = dist(q, c); return d > DON_IN - 0.8 && d < DON_OUT + 0.8; });
   const safeHG = q => hs.every(g => dist(q, g.pos) >= HG_A + 0.8);
   if (safeHG(p.pos)) return p.lonely = {...p.pos};   // 範囲外ならその場
@@ -479,7 +480,7 @@ function lonelySafe(p){
   let best = null, bd = 1e9;
   for (let r = 1; r <= 10; r += 0.5) for (let a = 0; a < 360; a += 5){
     const q = P(a, r), d = dist(q, p.pos);
-    if (d > reach || d >= bd || !safeHG(q) || dist(q, P(S.oA, 18)) < AERO_R + 2) continue;
+    if (d > reach || d >= bd || !safeHG(q) || dist(q, P(S.kA, 19)) < AERO_R + 2) continue;
     let ok = true;
     for (let k = 1; k <= 20 && ok; k++){ const m = add(p.pos, mul(sub(q, p.pos), k/20)); if (inDonut(m)) ok = false; }
     if (ok){ bd = d; best = q; }
@@ -507,7 +508,7 @@ function target(p){
       break;
     case 'bW': case 'bU': case 'bI':
       if (t < 12.2) return add(P(S.oA, 18.8), jitter(p, 0.8));
-      if (t < 14) return add(P(S.oA, 17.7), jitter(p, 0.3));   // 赤エアロより内側（対角に飛ばされる位置）
+      if (t < 14) return add(P(S.kA, 17), jitter(p, 0.3));   // 赤エアロと中央を結ぶ線上のすぐ内側（対角に飛ばされる位置）
       if (t < 17.3) return add(P(S.eA, 18.3), jitter(p, 0.9));
       break;
     case 'rI': {
@@ -532,7 +533,7 @@ function target(p){
       const knocker = myA === S.oA;
       if (knocker){
         if (t < 12.2) return add(P(S.oA, 18.8), jitter(p, 0.5));
-        if (t < 14) return P(S.oA, 19.3);
+        if (t < 14) return P(S.kA, 19);   // 花びら模様の先
         if (!p.clean){ const h = S.heads.find(h => h.dir === (S.oA === 225 ? -1 : 1)); return h && h.alive ? P(angOf(headPos(h)) + h.dir*4, HEAD_R) : p.pos; }
         // 3つ目（紫）の砂時計の範囲が出るので、一度中央寄り（両方の紫の範囲の外）へ
         if (S.t < 22.6) return P(S.oA === 135 ? 210 : 150, 7);
