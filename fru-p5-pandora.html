@@ -16,12 +16,15 @@
   #stageWrap{touch-action:none;user-select:none;-webkit-user-select:none}
   #cv{position:absolute;display:block;left:0;top:0;width:100%;height:100%}
   #mini{position:absolute;right:10px;top:10px;width:26%;max-width:210px;aspect-ratio:1;border-radius:8px;border:1px solid rgba(255,255,255,.18);pointer-events:none}
-  #castTop{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(34%,300px);height:24px;border-radius:5px;overflow:hidden;background:rgba(20,16,34,.85);pointer-events:none}
-  #castTop[hidden]{display:none}#castTop i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#6b4cff,#b18cff)}
-  #castTop b{position:absolute;inset:0;display:flex;align-items:center;padding:0 9px;font-size:13px;text-shadow:0 1px 2px #000}
+  #castTop{position:absolute;left:50%;top:27%;transform:translate(-50%,-50%);width:min(44%,440px);pointer-events:none;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 7px #000}
+  #castTop[data-pos=low]{top:73%}#castTop[data-pos=top]{top:34px;width:min(34%,300px)}#castTop[hidden]{display:none}
+  #castTop b{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:20px;line-height:1.35;white-space:nowrap}#castTop[data-pos=top] b{font-size:14px}
+  #castTop b em{font-style:normal;font-size:.8em;font-variant-numeric:tabular-nums;color:#ffe9b8}
+  #castTop u{display:block;height:11px;border-radius:6px;overflow:hidden;background:rgba(16,12,28,.72);border:1px solid rgba(255,236,190,.75);box-shadow:0 0 8px rgba(0,0,0,.6)}#castTop[data-pos=top] u{height:8px}
+  #castTop i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9842a,#ffe39a)}
   #sprintBtn{position:absolute;right:12px;bottom:12px;width:70px;height:70px;border-radius:50%;background:rgba(70,55,120,.85);font-size:12px;padding:0;display:none}
   @media(pointer:coarse){#sprintBtn{display:block}}
-  @media(max-width:760px){#stageWrap{aspect-ratio:4/5}#castTop{top:auto;bottom:12px;left:42%;width:46%}.bplan{font-size:10px!important;opacity:.85}.bplan .bw{display:none}.bplan .bic{width:16px!important;height:16px!important;font-size:7px!important}#buffST{bottom:44px!important}}
+  @media(max-width:760px){#stageWrap{aspect-ratio:4/5}#castTop{width:62%;top:31%}#castTop[data-pos=low]{top:63.5%}#castTop b{font-size:16px}#castTop[data-pos=top]{top:auto;bottom:0;left:42%;width:46%}.bplan{font-size:10px!important;opacity:.85}.bplan .bw{display:none}.bplan .bic{width:16px!important;height:16px!important;font-size:7px!important}#buffST{bottom:44px!important}}
   #overlay{touch-action:auto;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,15,.78);border-radius:12px;padding:20px}
   #overlay[hidden]{display:none}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;max-width:440px;width:100%}
@@ -123,7 +126,7 @@ aside select{max-width:100%}
 <main>
   <div id="stageWrap">
     <canvas id="cv"></canvas><canvas id="mini"></canvas>
-    <div id="castTop" hidden><i></i><b></b></div>
+    <div id="castTop" data-pos="mid" hidden><b><span></span><em></em></b><u><i></i></u></div>
     <button id="sprintBtn">スプリント</button>
     <table id="buffMT" class="bplan"></table>
     <table id="buffST" class="bplan"></table>
@@ -171,11 +174,14 @@ aside select{max-width:100%}
         <label class="chk"><input type="checkbox" id="showBuff" checked>タンクの軽減を表示</label>
       </div>
       <div class="row">
-        <label class="chk"><input type="checkbox" id="tele" checked>実機で見えない予告も表示</label>
+        <label class="chk"><input type="checkbox" id="tele" checked>攻撃範囲を先に表示（練習用）</label>
         <label class="chk"><input type="checkbox" id="hint">正解位置ヒント</label>
+        <label class="chk"><input type="checkbox" id="floorpat" checked>床の模様</label>
       </div>
       <div class="row"><label for="fxq">エクサの演出</label>
         <select id="fxq"><option value="real" selected>実機風（まぶしい）</option><option value="low">控えめ（床の色だけ）</option></select>
+        <label for="castpos">詠唱バー</label>
+        <select id="castpos"><option value="mid" selected>画面中央（キャラの上）</option><option value="low">画面中央（キャラの下）</option><option value="top">画面の端（前の位置）</option></select>
       </div>
       <div class="row">
         <button class="primary" id="start">スタート</button>
@@ -563,7 +569,7 @@ function buildEvents(){
     ev.push({t:pr.end, f:() => { if (S.aggro !== 'MT'){ S.aggro = 'MT'; log('MTが挑発してボスを北へ向ける'); } }});
   });
   S.pss.forEach(ps => {
-    ps.hits.forEach((h, k) => CASTS.push({s:h - (k ? 3.1 : 7.1), e:h - 0.6, n:`星霊の剣（${k+1}回目）`}));
+    ps.hits.forEach((h, k) => CASTS.push({s:h - (k ? 3.1 : 7.1), e:h - 0.6, n:psName(ps, k)}));
     ps.hits.forEach((h, k) => { ev.push({t:h, f:() => psHit(ps, k)}); ev.push({t:h + 2.0, f:() => psResidual(ps, k)}); });
   });
   CASTS.push({s:BOX_T - 12, e:BOX_T, n:'パンドラの櫃'});
@@ -650,6 +656,7 @@ function towerHit(pr, i){
   log(`${i+1}つ目の塔（${clock(w.rel)}）：${inn.map(p => p.id).join('・') || 'なし'}`);
   fail(reasons, inn.map(p => p.id));
 }
+const psName = (ps, k) => `星霊の剣${S.pss.indexOf(ps) + 1}回目（${k + 1}発目）`;   // 何度目か（周回）と、4連続の何発目か
 function psLines(ps, k){
   // 光＝ボスの左（西）、闇＝右（東）。それぞれの側のランダム1人へ
   return ps.lines && ps.lines[k];
@@ -671,9 +678,9 @@ function psHit(ps, k){
   S.players.forEach(p => {
     const a = psInLine(L.a, p.pos), b = psInLine(Rr.a, p.pos);
     if (a && b){ reasons.push(`${p.id}が光と闇の両方の頭割りに入った`); bad.add(p.id); }
-    if (!a && !b){ reasons.push(`${p.id}が星霊の剣${k+1}回目の頭割りに入っていない`); bad.add(p.id); }
+    if (!a && !b){ reasons.push(`${p.id}が${psName(ps, k)}の頭割りに入っていない`); bad.add(p.id); }
   });
-  log(`星霊の剣${k+1}回目：光の先頭 ${L.front}・闇の先頭 ${Rr.front}`);
+  log(`${psName(ps, k)}：光の先頭 ${L.front}・闇の先頭 ${Rr.front}`);
   fail(reasons, [...bad]);
 }
 function psResidual(ps, k){
@@ -681,7 +688,7 @@ function psResidual(ps, k){
   const lines = ps.lines[k], reasons = [], bad = new Set();
   lines.forEach(ln => {
     S.fx.push({type:'psres', a:ln.a, el:ln.el, until:S.t + 1.0});
-    S.players.forEach(p => { if (psInLine(ln.a, p.pos)){ reasons.push(`${p.id}が星霊の剣${k+1}回目の残った範囲（${EL[ln.el]}）に当たった`); bad.add(p.id); } });
+    S.players.forEach(p => { if (psInLine(ln.a, p.pos)){ reasons.push(`${p.id}が${psName(ps, k)}の残った範囲（${EL[ln.el]}）に当たった`); bad.add(p.id); } });
   });
   fail(reasons, [...bad]);
 }
@@ -964,13 +971,22 @@ function drawFloor(mini){
   ctx.fillStyle = mini ? '#0a0c1a' : bg; ctx.fillRect(0, 0, W, H);
   if (!mini) STARS.forEach(s => { const q = proj(P(s.a, s.r), s.z); if (q){ ctx.fillStyle = `rgba(${s.s > 0.7 ? '255,190,240' : '180,200,255'},${0.25 + 0.5*s.s})`; const w = px(1 + 1.6*s.s); ctx.fillRect(q.x, q.y, w, w); } });
   if (!mini){ ctx.beginPath(); trace(ringPts(O0, R + 0.5, 90, -0.9)); ctx.fillStyle = '#1a100c'; ctx.fill(); }
-  circle(O0, R, '#2b1d19'); circle(O0, 16.5, '#38251d'); circle(O0, 12, '#472d21'); circle(O0, 7, '#573624'); circle(O0, 2.2, '#6b432a');
-  if (!mini) clipArena(() => {                                // 1マス＝2.5ヤルム
-    for (let k = -20; k <= 20; k += 2.5){ line({x:k, y:-20}, {x:k, y:20}, 'rgba(0,0,0,.28)', 1.4); line({x:-20, y:k}, {x:20, y:k}, 'rgba(0,0,0,.28)', 1.4); }
-    for (let i = 0; i < 16; i++){ const a = i*22.5; line(P(a, 2.2), P(a, 20), 'rgba(255,190,130,.10)', 1.2); circle(P(a + 11.25, 17), 2.3, null, 'rgba(255,205,160,.10)', 1.2); }
-    for (let i = 0; i < 12; i++) circle(P(i*30, 8.5), 3.2, null, 'rgba(255,170,110,.08)', 1);
+  for (let i = 0; i < 28; i++){ const k = i/27; circle(O0, R*(1 - i/28), `rgb(${46 + 50*k|0},${35 + 30*k|0},${33 + 9*k|0})`); }
+  if (!mini) clipArena(() => {                                // 1マス＝2ヤルム。模様の位置は実機の床に合わせてある
+    for (let k = -18; k <= 18; k += 2){ [[0.09, 'rgba(0,0,0,.26)', 2.4], [0, 'rgba(240,215,190,.15)', 1.2]].forEach(([o, c, w]) => { line({x:k + o, y:-20}, {x:k + o, y:20}, c, w); line({x:-20, y:k + o}, {x:20, y:k + o}, c, w); }); }
+    if (!$('floorpat').checked) return;
+    const C = a => `rgba(236,205,165,${a})`, seq = (n, fn) => Array.from({length:n}, (_, i) => fn(i));
+    const path = (a, list, open) => { ctx.beginPath(); list.forEach(q => trace(q, !open)); ctx.strokeStyle = C(a); ctx.lineWidth = px(1.1); ctx.stroke(); }, fillAll = (c, list) => { ctx.beginPath(); list.forEach(q => trace(q)); ctx.fillStyle = c; ctx.fill(); };   // 同じ濃さの線はまとめて1回で描く
+    const ros = r => seq(16, i => ringPts(P(11.25 + i*22.5, 16.7), r, 30));
+    fillAll('rgba(22,12,18,.34)', ros(2.35)); fillAll('rgba(120,90,66,.30)', ros(1.45));       // 外周の円の紋様 16個
+    path(.19, [...ros(3.1), ...ros(2.35), ...ros(1.45), ringPts(O0, 7.4, 64), ringPts(O0, 5, 48), ringPts(O0, 4.2, 48), ...[0, 45].map(o => [0, 90, 180, 270].map(a => P(a + o, 4.2)))]);
+    path(.13, [...ros(2.85), ...ros(0.7), ringPts(O0, 13.5, 90), ringPts(O0, 13.1, 90), ...seq(16, i => ringPts(P(11.25 + i*22.5, 11), 1.05, 18)), ...seq(16, i => ringPts(P(i*22.5, 8.8), 1.3, 18))]);
+    path(.14, [...seq(24, i => { const a = 22.5 + (i % 8)*45 + (Math.floor(i/8) - 1)*1.6; return [P(a, 7.6), P(a, 13.1)]; }), ...seq(64, i => [P(i*5.625, 5.1), P(i*5.625, i % 2 ? 6.5 : 7.2)])], true);   // 放射の帯・中央の歯車状の輪
+    path(.085, seq(16, i => [P(i*22.5, 13.1), P(i*22.5 + 112.5, 13.1)]), true);
+    path(.24, seq(8, i => { const a = (i >> 1)*90, n = mul(vec(a + 90), i % 2 ? 0.22 : -0.22); return [add(P(a, 10), n), add(P(a, 20), n)]; }), true);   // 東西南北の二重線
+    circle(O0, 2.05, 'rgba(190,140,80,.20)', C(.32), 1.3); circle(O0, 1.75, null, C(.2), 1); circle(O0, 0.9, null, C(.2), 1);
+    [0, 90, 180, 270].forEach(a => circle(P(a, EXA_OFF), 0.3, 'rgba(24,12,14,.75)', C(.6), 1.4));   // 東西南北の点＝光塵の剣の基準点
   });
-  [2.2, 7, 12, 16.5].forEach(r => circle(O0, r, null, 'rgba(255,190,130,.16)', 1.3));
   circle(O0, R, null, '#c9a070', mini ? 1.5 : 4);
   if (!mini) for (let i = 0; i < 72; i++) line(P(i*5, 20.2), P(i*5, i % 9 ? 20.8 : 21.8), 'rgba(201,160,112,.55)', 1.5);
   [['A',0,'255,80,80'],['1',45,'255,80,80'],['B',90,'255,210,60'],['2',135,'255,210,60'],['C',180,'80,170,255'],['3',225,'80,170,255'],['D',270,'190,110,255'],['4',315,'190,110,255']].forEach(([l, a, c], i) => {
@@ -1263,7 +1279,7 @@ function updateUI(){
   const c = CASTS.find(c => S.t >= c.s && S.t < c.e);
   $('castName').textContent = c ? c.n : '—';
   $('castFill').style.width = c ? `${(S.t-c.s)/(c.e-c.s)*100}%` : '0';
-  $('castTop').hidden = !c; if (c){ $('castTop').children[0].style.width = $('castFill').style.width; $('castTop').children[1].textContent = c.n; }
+  { const T = $('castTop'), q = k => T.querySelector(k); T.hidden = !c; T.dataset.pos = $('castpos').value; if (c){ q('i').style.width = $('castFill').style.width; q('span').textContent = c.n; q('em').textContent = (c.e - S.t).toFixed(1); } }
   { const m = S.players.find(p => p.user); $('sprintBtn').textContent = m && m.cd > 0 ? Math.ceil(m.cd) : 'スプリント'; }
   $('timer').textContent = `経過 ${Math.max(0,S.t).toFixed(1)} 秒`;
   renderParty();
